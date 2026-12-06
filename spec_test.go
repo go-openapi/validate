@@ -1020,3 +1020,40 @@ func TestSpec_UnsupportedVersion(t *testing.T) {
 		assert.EqualT(t, expected, errs.Errors[0].Error())
 	})
 }
+
+func TestSpec_DuplicateOperationIDs(t *testing.T) {
+	duplicates := func(t *testing.T, paths string) []string {
+		t.Helper()
+		doc, err := loads.Analyzed(json.RawMessage(
+			`{"swagger":"2.0","info":{"title":"t","version":"1"},"paths":`+paths+`}`,
+		), "")
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		errs, _ := validator.Validate(doc)
+
+		var found []string
+		for _, e := range errs.Errors {
+			if strings.Contains(e.Error(), "is defined") {
+				found = append(found, e.Error())
+			}
+		}
+
+		return found
+	}
+
+	t.Run("an operationId equal to METHOD path of an operation without one is not a duplicate", func(t *testing.T) {
+		assert.Empty(t, duplicates(t, `{
+			"/a":{"get":{"responses":{"200":{"description":"ok"}}}},
+			"/b":{"get":{"operationId":"GET /a","responses":{"200":{"description":"ok"}}}}
+		}`))
+	})
+
+	t.Run("a repeated operationId is a duplicate", func(t *testing.T) {
+		assert.Equal(t, []string{`"GET /a" is defined 2 times`}, duplicates(t, `{
+			"/a":{"get":{"operationId":"GET /a","responses":{"200":{"description":"ok"}}}},
+			"/b":{"get":{"operationId":"GET /a","responses":{"200":{"description":"ok"}}}}
+		}`))
+	})
+}

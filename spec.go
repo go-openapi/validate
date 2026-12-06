@@ -269,9 +269,11 @@ func (s *SpecValidator) validateDuplicateOperationIDs() *Result {
 	}
 	res := validatorPools.results.Borrow()
 
-	// the message says how many times an identifier is used, so the count is
-	// what it needs; a reader needs somewhere to go, so the first operation to
-	// declare the identifier is remembered along with it
+	// count each operationId, and locate its first declaration.
+	//
+	// An operation without an operationId is skipped: the analyzer names it
+	// "METHOD path", which is unique by construction, and counting that name
+	// would clash with an operationId that happens to spell the same string.
 	known := make(map[string]int)
 	declaredAt := make(map[string]pathSegments)
 	operations := analyzer.Operations()
@@ -279,10 +281,13 @@ func (s *SpecValidator) validateDuplicateOperationIDs() *Result {
 		byPath := operations[method]
 		for _, path := range sortedKeys(byPath) {
 			op := byPath[path]
-			id := operationIdentity(method, path, op)
-			known[id]++
-			if _, isKnown := declaredAt[id]; !isKnown {
-				declaredAt[id] = operationIDPath(path, method, op)
+			if op == nil || op.ID == "" {
+				continue
+			}
+
+			known[op.ID]++
+			if _, isKnown := declaredAt[op.ID]; !isKnown {
+				declaredAt[op.ID] = operationPath(path, method).child(swaggerOperationID)
 			}
 		}
 	}
@@ -293,27 +298,6 @@ func (s *SpecValidator) validateDuplicateOperationIDs() *Result {
 		}
 	}
 	return res
-}
-
-// operationIdentity names an operation the way the analyzer does: by its
-// operationId, or by method and path when it declares none.
-func operationIdentity(method, path string, op *spec.Operation) string {
-	if op == nil || op.ID == "" {
-		return strings.ToUpper(method) + " " + path
-	}
-
-	return op.ID
-}
-
-// operationIDPath locates the operationId of an operation, or the operation
-// itself when it declares none.
-func operationIDPath(path, method string, op *spec.Operation) pathSegments {
-	at := operationPath(path, method)
-	if op == nil || op.ID == "" {
-		return at
-	}
-
-	return at.child(swaggerOperationID)
 }
 
 type dupProp struct {

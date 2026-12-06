@@ -88,7 +88,7 @@ operations, except for `DuplicateParamNameError`, which only looks at the operat
 
 | Message constant | Level | Fires when | Example message |
 |---|---|---|---|
-| `NonUniqueOperationIDError` | error | two operations have the same `operationId`; an operation without one is named `METHOD path` | `"dup" is defined 2 times` |
+| `NonUniqueOperationIDError` | error | two operations have the same `operationId`; operations without one are not compared | `"dup" is defined 2 times` |
 | `NoValidResponseError` | error | an operation has no `responses` (the meta-schema always rejects this first) | `operation "listPets" has no valid response` |
 | `ArrayInHeaderRequiresItemsError` | error | a response header has `type: array` and no `items` (the meta-schema rejects this too) | `header "X-Rate" for "listPets" is a collection without an element type (array requires items definition)` |
 | `InvalidPatternInHeaderError` | error | a response header's `pattern` is not a valid Go regular expression | `in operation "listPets", header X-Rate for response 200 has invalid pattern "a(b": error parsing regexp: missing closing ): ` + "`a(b`" |
@@ -271,8 +271,6 @@ These are defects in the current release, listed so that a reader can tell a def
   The `oneOf` alternatives add messages such as `parameters.0.in in body should be one of [header]`.
 * `PathOverlapError` reports a false overlap between a literal segment `X` and a `{name}`, as in `/pets/X` and
   `/pets/{id}`.
-* `NonUniqueOperationIDError` reports a false duplicate when an `operationId` equals `METHOD path` of an operation
-  that has no `operationId`.
 * `PathParamGarbledWarning` fires on white space only, although its message mentions `{` and `}`.
 * `RefShouldNotHaveSiblingsWarning` fires only when another `$ref` in the document fails to resolve.
 * An invalid `pattern` in a response schema adds a `DefaultValueInDoesNotValidateError` and an
