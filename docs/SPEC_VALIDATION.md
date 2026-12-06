@@ -266,6 +266,8 @@ Beyond the rules marked "not checked" above:
 These are defects in the current release, listed so that a reader can tell a defect from intended behaviour.
 
 * A malformed `$ref` in a schema, such as `%zz`, is dropped without an error by `go-openapi/spec`.
+* `UnresolvedReferencesError` has no location when the `$ref` that fails points into another file, as in
+  `models.json#/Nope` or a `models.json` that does not parse: `firstUnresolvableRef` only locates local `$ref`s.
 * Every meta-schema error on a parameter is reported twice: once at `parameters.0` and once at `parameters.<name>`.
   The `oneOf` alternatives add messages such as `parameters.0.in in body should be one of [header]`.
 * `PathParamGarbledWarning` fires on white space only, although its message mentions `{` and `}`.
