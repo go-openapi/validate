@@ -1549,6 +1549,4 @@ fixture-bad-response.yaml:
   expectedMessages:
     - message: '"paths./fixture.get.responses.200" must validate one and only one schema (oneOf). Found none valid'
     - message: 'paths./fixture.get.responses.200.$ref in body is a forbidden property'
-  expectedWarnings:
-    - message: 'definition "#/definitions/someIds" is not used anywhere'
-      withContinueOnErrors: true
+  expectedWarnings: []

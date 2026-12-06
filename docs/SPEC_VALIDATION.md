@@ -194,6 +194,9 @@ The meta-schema rejects a scope listed twice in one requirement: `security.0.oau
 | `UnusedParamWarning` | warning | no `$ref` points to a parameter under the top-level `parameters` | `parameter "#/parameters/limit" is not used anywhere` |
 | `UnusedResponseWarning` | warning | no `$ref` points to a response under the top-level `responses` | `response "#/responses/NotFound" is not used anywhere` |
 
+Any local `$ref` counts as a use, wherever it sits and whether or not it is percent-encoded:
+`#/definitions/my%20pet` uses the definition `my pet`. A `$ref` into another file, such as
+`models.json#/definitions/Pet`, does not use the local `Pet`.
 A definition referenced only by another unused definition does not get a warning.
 Defaults and examples in unused top-level parameters and responses are not checked.
 
@@ -271,8 +274,6 @@ These are defects in the current release, listed so that a reader can tell a def
   `ExampleValueInDoesNotValidateError`, although the spec has no default and no example.
 * One invalid `pattern` in a definition reached from a response is reported twice, at both locations.
   `InvalidPatternInError` labels definitions `in body`.
-* `UnusedDefinitionWarning` fires for a definition used only from a parameter `$ref`, and for keys that need
-  percent-encoding in a `$ref`.
 * `CircularAncestryDefinitionError` names the definition, not the loop.
 * Message text: `"getPet",path` lacks a space, "stricly" and "probably no what you want" are misspelt,
   `RefNotAllowedInHeaderError` prints a stray `":`.

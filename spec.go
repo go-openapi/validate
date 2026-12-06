@@ -6,6 +6,7 @@ package validate
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -564,88 +565,56 @@ func (s *SpecValidator) validatePathParamPresence(path string, fromPath, fromOpe
 }
 
 func (s *SpecValidator) validateReferenced() *Result {
+	used := s.localRefTargets()
+	sw := s.spec.Spec()
+
 	var res Result
-	res.MergeAsWarnings(s.validateReferencedParameters())
-	res.MergeAsWarnings(s.validateReferencedResponses())
-	res.MergeAsWarnings(s.validateReferencedDefinitions())
+	res.MergeAsWarnings(unusedComponents(swaggerParameters, sortedKeys(sw.Parameters), used, unusedParamMsg))
+	res.MergeAsWarnings(unusedComponents(swaggerResponses, sortedKeys(sw.Responses), used, unusedResponseMsg))
+	res.MergeAsWarnings(unusedComponents(swaggerDefinitions, sortedKeys(sw.Definitions), used, unusedDefinitionMsg))
+
 	return &res
 }
 
-func (s *SpecValidator) validateReferencedParameters() *Result {
-	// Each referenceable definition should have references.
-	params := s.spec.Spec().Parameters
-	if len(params) == 0 {
-		return nil
+// localRefTargets returns the target of each local $ref in the document, as a fragment with its
+// percent-encoding decoded: "#/definitions/my%20pet" yields "#/definitions/my pet".
+//
+// It takes every $ref the analyzer found, whatever the place of the $ref in the document, so that
+// a $ref to a definition counts as a use even where the spec expects a parameter.
+func (s *SpecValidator) localRefTargets() map[string]struct{} {
+	used := make(map[string]struct{})
+	for _, r := range s.analyzer.AllRefs() {
+		ref := r.String()
+		if !strings.HasPrefix(ref, "#") {
+			continue
+		}
+
+		if decoded, err := url.PathUnescape(ref); err == nil {
+			ref = decoded
+		}
+		used[ref] = struct{}{}
 	}
 
-	expected := make(map[string]struct{})
-	for k := range params {
-		expected["#/parameters/"+jsonpointer.Escape(k)] = struct{}{}
-	}
-	for _, k := range s.analyzer.AllParameterReferences() {
-		delete(expected, k)
-	}
-
-	if len(expected) == 0 {
-		return nil
-	}
-	result := validatorPools.results.Borrow()
-	for _, k := range sortedKeys(expected) {
-		result.addWarningsAt(localRefPath(k), unusedParamMsg(k))
-	}
-	return result
+	return used
 }
 
-func (s *SpecValidator) validateReferencedResponses() *Result {
-	// Each referenceable definition should have references.
-	responses := s.spec.Spec().Responses
-	if len(responses) == 0 {
-		return nil
+// unusedComponents warns about each component of a section that no local $ref targets.
+//
+// A component is known by its local $ref, such as "#/definitions/a~1b" for the definition "a/b".
+func unusedComponents(section string, names []string, used map[string]struct{}, msg func(string) errors.Error) *Result {
+	var result *Result
+	for _, name := range names {
+		ref := "#/" + section + "/" + jsonpointer.Escape(name)
+		if _, isUsed := used[ref]; isUsed {
+			continue
+		}
+
+		if result == nil {
+			result = new(Result)
+		}
+		result.addWarningsAt(newPathSegments(section, name), msg(ref))
 	}
 
-	expected := make(map[string]struct{})
-	for k := range responses {
-		expected["#/responses/"+jsonpointer.Escape(k)] = struct{}{}
-	}
-	for _, k := range s.analyzer.AllResponseReferences() {
-		delete(expected, k)
-	}
-
-	if len(expected) == 0 {
-		return nil
-	}
-
-	result := validatorPools.results.Borrow()
-	for _, k := range sortedKeys(expected) {
-		result.addWarningsAt(localRefPath(k), unusedResponseMsg(k))
-	}
-
-	return result
-}
-
-func (s *SpecValidator) validateReferencedDefinitions() *Result {
-	// Each referenceable definition must have references.
-	defs := s.spec.Spec().Definitions
-	if len(defs) == 0 {
-		return nil
-	}
-
-	expected := make(map[string]struct{})
-	for k := range defs {
-		expected["#/definitions/"+jsonpointer.Escape(k)] = struct{}{}
-	}
-	for _, k := range s.analyzer.AllDefinitionReferences() {
-		delete(expected, k)
-	}
-
-	if len(expected) == 0 {
-		return nil
-	}
-
-	result := new(Result)
-	for _, k := range sortedKeys(expected) {
-		result.addWarningsAt(localRefPath(k), unusedDefinitionMsg(k))
-	}
 	return result
 }
 

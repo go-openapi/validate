@@ -1102,3 +1102,70 @@ func TestSpec_PathOverlap(t *testing.T) {
 		)
 	})
 }
+
+func TestSpec_UnusedComponents(t *testing.T) {
+	unused := func(t *testing.T, doc string) []string {
+		t.Helper()
+		d, err := loads.Analyzed(json.RawMessage(doc), "")
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(d.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		_, warnings := validator.Validate(d)
+
+		var found []string
+		for _, w := range warnings.Errors {
+			if strings.Contains(w.Error(), "is not used anywhere") {
+				found = append(found, w.Error())
+			}
+		}
+
+		return found
+	}
+
+	const head = `"swagger":"2.0","info":{"title":"t","version":"1"},`
+
+	t.Run("a percent-encoded $ref uses the component", func(t *testing.T) {
+		assert.Empty(t, unused(t, `{`+head+`
+			"paths":{"/a":{"post":{
+				"parameters":[{"$ref":"#/parameters/my%20param"}],
+				"responses":{"200":{"$ref":"#/responses/my%20response"}}
+			}}},
+			"parameters":{"my param":{"name":"body","in":"body","schema":{"$ref":"#/definitions/my%20pet"}}},
+			"responses":{"my response":{"description":"ok"}},
+			"definitions":{"my pet":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a JSON pointer escaped $ref uses the component", func(t *testing.T) {
+		assert.Empty(t, unused(t, `{`+head+`
+			"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","schema":{
+				"type":"array","items":[{"$ref":"#/definitions/a~1b"},{"$ref":"#/definitions/c~0d"}]
+			}}}}}},
+			"definitions":{"a/b":{"type":"object"},"c~d":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a $ref in the place of a parameter uses the definition", func(t *testing.T) {
+		assert.Empty(t, unused(t, `{`+head+`
+			"paths":{"/a":{"post":{
+				"parameters":[{"$ref":"#/definitions/Pet"}],
+				"responses":{"200":{"description":"ok"}}
+			}}},
+			"definitions":{"Pet":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a component without a $ref is unused", func(t *testing.T) {
+		assert.Equal(t, []string{
+			`parameter "#/parameters/my param" is not used anywhere`,
+			`response "#/responses/my response" is not used anywhere`,
+			`definition "#/definitions/my pet" is not used anywhere`,
+		}, unused(t, `{`+head+`
+			"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","schema":{"$ref":"models.json#/definitions/my%20pet"}}}}}},
+			"parameters":{"my param":{"name":"q","in":"query","type":"string"}},
+			"responses":{"my response":{"description":"ok"}},
+			"definitions":{"my pet":{"type":"object"}}
+		}`))
+	})
+}
