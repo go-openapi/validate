@@ -780,7 +780,9 @@ func (s *SpecValidator) validateParameters() *Result {
 
 				// Warn on garbled path afer param stripping
 				if rexGarbledPathSegment.MatchString(pathToAdd) {
-					res.addWarningsAt(newPathSegments(swaggerPaths, path), pathStrippedParamGarbledMsg(pathToAdd))
+					res.addWarningsAt(newPathSegments(swaggerPaths, path), pathStrippedParamGarbledMsg(
+						strings.ReplaceAll(pathToAdd, strippedParam, strippedParamDisplay),
+					))
 				}
 
 				// Check uniqueness of stripped paths

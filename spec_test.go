@@ -1057,3 +1057,48 @@ func TestSpec_DuplicateOperationIDs(t *testing.T) {
 		}`))
 	})
 }
+
+func TestSpec_PathOverlap(t *testing.T) {
+	overlaps := func(t *testing.T, paths ...string) []string {
+		t.Helper()
+		items := make([]string, 0, len(paths))
+		for _, p := range paths {
+			var params []string
+			for _, name := range pathHelp.extractPathParams(p) {
+				params = append(params, `{"name":"`+strings.Trim(name, "{}")+`","in":"path","required":true,"type":"string"}`)
+			}
+			items = append(items, `"`+p+`":{"get":{"parameters":[`+strings.Join(params, ",")+
+				`],"responses":{"200":{"description":"ok"}}}}`)
+		}
+		doc, err := loads.Analyzed(json.RawMessage(
+			`{"swagger":"2.0","info":{"title":"t","version":"1"},"paths":{`+strings.Join(items, ",")+`}}`,
+		), "")
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		errs, _ := validator.Validate(doc)
+
+		found := make([]string, 0, len(errs.Errors))
+		for _, e := range errs.Errors {
+			found = append(found, e.Error())
+		}
+
+		return found
+	}
+
+	t.Run("a literal segment X does not overlap with a parameter", func(t *testing.T) {
+		assert.Empty(t, overlaps(t, "/pets/X", "/pets/{id}"))
+		assert.Empty(t, overlaps(t, "/pets/X/toys", "/pets/{id}/toys"))
+		assert.Empty(t, overlaps(t, "/pets/aXb", "/pets/a{id}b"))
+	})
+
+	t.Run("paths differing only by parameter names overlap", func(t *testing.T) {
+		assert.Equal(t, []string{"path /pets/{id} overlaps with /pets/{name}"},
+			overlaps(t, "/pets/{id}", "/pets/{name}"),
+		)
+		assert.Equal(t, []string{"path /a{x}b overlaps with /a{y}b"},
+			overlaps(t, "/a{x}b", "/a{y}b"),
+		)
+	})
+}

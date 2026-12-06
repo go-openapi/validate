@@ -269,8 +269,6 @@ These are defects in the current release, listed so that a reader can tell a def
 * A malformed `$ref` in a schema, such as `%zz`, is dropped without an error by `go-openapi/spec`.
 * Every meta-schema error on a parameter is reported twice: once at `parameters.0` and once at `parameters.<name>`.
   The `oneOf` alternatives add messages such as `parameters.0.in in body should be one of [header]`.
-* `PathOverlapError` reports a false overlap between a literal segment `X` and a `{name}`, as in `/pets/X` and
-  `/pets/{id}`.
 * `PathParamGarbledWarning` fires on white space only, although its message mentions `{` and `}`.
 * `RefShouldNotHaveSiblingsWarning` fires only when another `$ref` in the document fails to resolve.
 * An invalid `pattern` in a response schema adds a `DefaultValueInDoesNotValidateError` and an
