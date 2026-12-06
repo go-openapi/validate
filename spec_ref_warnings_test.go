@@ -41,9 +41,12 @@ func TestAbsoluteLocalRefPath(t *testing.T) {
 		{"file://host/share/x.json", "/host/share/x.json", true}, // UNC: host kept, local-dubious
 		{`C:\dir\x.json`, testWinDrivePath, true},                // windows drive, backslashes
 		{"C:/dir/x.json", testWinDrivePath, true},                // windows drive, forward slashes
-		{"http://example.com/a.json#/x", "", false},              // remote
-		{"https://other.com/b.json", "", false},                  // remote
-		{"//proto.relative/c.json", "", false},                   // protocol-relative => remote, not local
+		{"C:/dir/x.json#/definitions/A", testWinDrivePath, true}, // windows drive, with a fragment
+		{testUnixAbsRef + "#/definitions/A", testUnixAbsRef, true},
+		{"file:///D:/a/x.json#/definitions/A", "d:/a/x.json", true},
+		{"http://example.com/a.json#/x", "", false}, // remote
+		{"https://other.com/b.json", "", false},     // remote
+		{"//proto.relative/c.json", "", false},      // protocol-relative => remote, not local
 	}
 	for _, tc := range tests {
 		t.Run(tc.ref, func(t *testing.T) {
@@ -287,4 +290,139 @@ func TestLocalBaseDir(t *testing.T) {
 		require.True(t, ok)
 		assert.True(t, strings.HasSuffix(base, cleanRefPath(dir)), "base %q should end with %q", base, cleanRefPath(dir))
 	})
+
+	t.Run("relative file path yields an absolute directory", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "spec.json"), []byte(`{"swagger":"2.0","info":{"title":"t","version":"1"},"paths":{}}`), 0o600))
+		t.Chdir(dir)
+		d, err := loads.Spec("spec.json")
+		require.NoError(t, err)
+		s := &SpecValidator{spec: d}
+		base, ok := s.localBaseDir()
+		require.True(t, ok)
+		assert.EqualT(t, cleanRefPath(dir), base)
+	})
+}
+
+func TestIsValidRefURI(t *testing.T) {
+	d, err := loads.Analyzed(json.RawMessage(`{"swagger":"2.0","info":{"title":"t","version":"1"},"paths":{}}`), "")
+	require.NoError(t, err)
+	s := &SpecValidator{spec: d}
+
+	dir := t.TempDir()
+	file := filepath.ToSlash(filepath.Join(dir, "models.json"))
+	require.NoError(t, os.WriteFile(filepath.FromSlash(file), []byte(`{}`), 0o600))
+
+	for _, tc := range []struct {
+		ref   string
+		valid bool
+	}{
+		{"#/definitions/A", true},
+		{file + "#/A", true},
+		{filepath.ToSlash(dir) + "#/A", false}, // a directory
+		{file + ".missing#/A", false},
+		{"file://host/share/models.json#/A", true}, // UNC: left to spec.Ref.IsValidURI, which does not stat it
+		{"https://example.com/models.json#/A", true},
+	} {
+		t.Run(tc.ref, func(t *testing.T) {
+			assert.EqualT(t, tc.valid, s.isValidRefURI(spec.MustCreateRef(tc.ref)))
+		})
+	}
+}
+
+// TestValidate_AbsoluteLocalRef runs the whole validation on a spec holding an absolute local $ref,
+// loaded by absolute and by relative path. The spec sits in its own directory, so that a file next
+// to that directory is outside the spec's base path.
+func TestValidate_AbsoluteLocalRef(t *testing.T) {
+	root := t.TempDir()
+	specDir := filepath.Join(root, "spec")
+	require.NoError(t, os.Mkdir(specDir, 0o700))
+
+	const model = `{"Pet":{"type":"object"}}`
+	beneath := filepath.ToSlash(filepath.Join(specDir, "models.json"))
+	outside := filepath.ToSlash(filepath.Join(root, "outside.json"))
+	missing := filepath.ToSlash(filepath.Join(specDir, "missing.json"))
+	require.NoError(t, os.WriteFile(filepath.FromSlash(beneath), []byte(model), 0o600))
+	require.NoError(t, os.WriteFile(filepath.FromSlash(outside), []byte(model), 0o600))
+
+	asPath := func(p string) string { return p }
+	asFileURL := func(p string) string {
+		if !strings.HasPrefix(p, "/") {
+			p = "/" + p // windows drive: file:///C:/...
+		}
+
+		return "file://" + p
+	}
+
+	validate := func(t *testing.T, specPath, ref string) (errs, warns []string) {
+		t.Helper()
+		doc := fmt.Sprintf(`{
+			"swagger": "2.0",
+			"info": {"title": "t", "version": "1"},
+			"paths": {"/a": {"get": {"responses": {"200": {"description": "ok", "schema": {"$ref": %q}}}}}}
+		}`, ref+"#/Pet")
+		require.NoError(t, os.WriteFile(filepath.Join(specDir, "spec.json"), []byte(doc), 0o600))
+
+		d, err := loads.Spec(specPath)
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(d.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		res, _ := validator.Validate(d)
+
+		for _, e := range res.Errors {
+			errs = append(errs, e.Error())
+		}
+		for _, w := range res.Warnings {
+			warns = append(warns, w.Error())
+		}
+
+		return errs, warns
+	}
+
+	for _, form := range []struct {
+		name  string
+		toRef func(string) string
+	}{
+		{"path", asPath},
+		{"file URL", asFileURL},
+	} {
+		t.Run(form.name, func(t *testing.T) {
+			for _, load := range []struct {
+				name     string
+				specPath func(t *testing.T) string
+			}{
+				{"spec loaded by absolute path", func(*testing.T) string {
+					return filepath.Join(specDir, "spec.json")
+				}},
+				{"spec loaded by relative path", func(t *testing.T) string {
+					t.Chdir(root)
+
+					return filepath.Join("spec", "spec.json")
+				}},
+			} {
+				t.Run(load.name, func(t *testing.T) {
+					t.Run("a $ref to an existing file beneath the spec is valid", func(t *testing.T) {
+						errs, warns := validate(t, load.specPath(t), form.toRef(beneath))
+						assert.Empty(t, errs)
+						assert.Empty(t, warns)
+					})
+
+					t.Run("a $ref to an existing file outside the spec warns", func(t *testing.T) {
+						errs, warns := validate(t, load.specPath(t), form.toRef(outside))
+						assert.Empty(t, errs)
+						require.Len(t, warns, 1)
+						assert.StringContainsT(t, warns[0], "escapes the spec's base path")
+					})
+
+					t.Run("a $ref to a missing file is invalid", func(t *testing.T) {
+						errs, warns := validate(t, load.specPath(t), form.toRef(missing))
+						require.NotEmpty(t, errs)
+						assert.StringContainsT(t, errs[0], "invalid ref")
+						assert.Empty(t, warns)
+					})
+				})
+			}
+		})
+	}
 }

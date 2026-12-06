@@ -6,6 +6,8 @@ package validate
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -916,7 +918,7 @@ func (s *SpecValidator) validateReferencesValid() *Result {
 	// each reference must point to a valid object
 	res := validatorPools.results.Borrow()
 	for _, r := range sortedRefs(s.analyzer.AllRefs()) {
-		if !r.IsValidURI(s.spec.SpecFilePath()) { // Safeguard - spec should always yield a valid URI
+		if !s.isValidRefURI(r) {
 			res.addErrorsAt(s.refLocations.at(r.String()), invalidRefMsg(r.String()))
 		}
 	}
@@ -934,6 +936,23 @@ func (s *SpecValidator) validateReferencesValid() *Result {
 		s.expanded = exp
 	}
 	return res
+}
+
+// isValidRefURI checks that a $ref is a valid URI and, for a local file, that the file exists.
+//
+// An absolute local file reference is checked here: [spec.Ref.IsValidURI] joins the directory of
+// the spec with a path that is already absolute, and so rejects every such $ref. Every other $ref
+// goes to [spec.Ref.IsValidURI].
+func (s *SpecValidator) isValidRefURI(r spec.Ref) bool {
+	if u := r.GetURL(); u != nil && !isUNCFileURL(r, u) {
+		if pth, isLocalAbs := absoluteLocalRefPath(r, u); isLocalAbs {
+			fi, err := os.Stat(filepath.FromSlash(pth))
+
+			return err == nil && !fi.IsDir()
+		}
+	}
+
+	return r.IsValidURI(s.spec.SpecFilePath())
 }
 
 // firstUnresolvableRef locates the declaration of the first local $ref, in

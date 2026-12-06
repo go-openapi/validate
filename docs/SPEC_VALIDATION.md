@@ -159,7 +159,7 @@ A bad value there gives the constraint message only, as a warning:
 | `InvalidReferenceError` | error | a `$ref` points to a local file that does not exist, or uses a scheme other than `http`, `https` or `file` | `invalid ref "./nope.yaml#/Pet"` |
 | `UnresolvedReferencesError` | error | resolving the whole document fails on any `$ref`; skipped after an `InvalidReferenceError` | `some references could not be resolved in spec. First found: nil value has no field "Missing": JSON pointer error` |
 | `CannotResolveReferenceError` | error | a `$ref` in a parameter, a response, or a definition's `allOf` does not resolve when a later check follows it | `could not resolve reference in "/pets".GET to $ref #/parameters/Missing: object has no key "parameters": JSON pointer error` |
-| `DubiousAbsoluteRefWarning` | warning | a `$ref` is an absolute local path (`/x`, `file://`, `C:\`) outside the directory of the spec; today it always comes with an `InvalidReferenceError`, see [Known issues](#known-issues) | `$ref "/etc/x.yaml#/Pet" points to an absolute or local file location that escapes the spec's base path: this may be unsafe with adversarial specs` |
+| `DubiousAbsoluteRefWarning` | warning | a `$ref` is an absolute local path (`/x`, `file://`, `C:\`) outside the directory of the spec | `$ref "/etc/x.yaml#/Pet" points to an absolute or local file location that escapes the spec's base path: this may be unsafe with adversarial specs` |
 | `DubiousMultipleHostsWarning` | warning | remote `$ref`s point to two or more hosts | `$ref values point to 2 distinct remote hosts (a.example.com, b.example.com): a spec referencing multiple hosts may be unsafe` |
 
 One broken `$ref` usually gives two or three of these messages:
@@ -262,10 +262,6 @@ Beyond the rules marked "not checked" above:
 
 These are defects in the current release, listed so that a reader can tell a defect from intended behaviour.
 
-* Any absolute local `$ref` gives `InvalidReferenceError`, even when the file exists beneath the spec's directory:
-  `spec.Ref.IsValidURI` joins the spec's directory with a path that is already absolute.
-* `DubiousAbsoluteRefWarning` compares paths as strings, so its result depends on whether the spec path was given
-  as relative or absolute.
 * A malformed `$ref` in a schema, such as `%zz`, is dropped without an error by `go-openapi/spec`.
 * Every meta-schema error on a parameter is reported twice: once at `parameters.0` and once at `parameters.<name>`.
   The `oneOf` alternatives add messages such as `parameters.0.in in body should be one of [header]`.
