@@ -101,7 +101,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	}
 
 	if version := sd.Version(); version != "" && version != swaggerVersion {
-		// loads.Document.Pristine panics on any version other than 2.0, and the other
+		// loads.Document.Pristine returns nil on any version other than 2.0, and the other
 		// checks assume a 2.0 document: check the document against the meta-schema only.
 		return s.validateUnsupportedVersion(sd, version), warnings
 	}
@@ -115,6 +115,11 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	// newSchemaValidator is paid again at every level of a recursive document.
 	raw := sd.Raw()
 	sd = sd.Pristine()
+	if sd == nil {
+		// Pristine returns nil when it cannot copy the document
+		errs.AddErrors(invalidDocumentMsg())
+		return errs, warnings
+	}
 	s.schemaOptions.ownSchemata = true
 	s.spec = sd
 	s.analyzer = analysis.New(sd.Spec())
