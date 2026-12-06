@@ -38,6 +38,7 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 
 `SpecValidator.Options.ContinueOnErrors` decides whether a stage runs after an earlier one found errors.
 It defaults to `false`: validation stops after stage 1, after stage 2, or after stage 3, as soon as errors exist.
+A document whose `swagger` field holds a value other than `"2.0"` stops after stage 1, whatever the option says.
 [`SetContinueOnErrors`][set-continue] changes the default for every validator created afterwards.
 `swagger validate` sets it to `true`, unless you pass `--stop-on-error`.
 
@@ -87,7 +88,7 @@ operations, except for `DuplicateParamNameError`, which only looks at the operat
 
 | Message constant | Level | Fires when | Example message |
 |---|---|---|---|
-| `NonUniqueOperationIDError` | error | two operations have the same `operationId`; an operation without one is named `METHOD path` | `"dup" is defined 2 times` |
+| `NonUniqueOperationIDError` | error | two operations have the same `operationId`; operations without one are not compared | `"dup" is defined 2 times` |
 | `NoValidResponseError` | error | an operation has no `responses` (the meta-schema always rejects this first) | `operation "listPets" has no valid response` |
 | `ArrayInHeaderRequiresItemsError` | error | a response header has `type: array` and no `items` (the meta-schema rejects this too) | `header "X-Rate" for "listPets" is a collection without an element type (array requires items definition)` |
 | `InvalidPatternInHeaderError` | error | a response header's `pattern` is not a valid Go regular expression | `in operation "listPets", header X-Rate for response 200 has invalid pattern "a(b": error parsing regexp: missing closing ): ` + "`a(b`" |
@@ -158,7 +159,7 @@ A bad value there gives the constraint message only, as a warning:
 | `InvalidReferenceError` | error | a `$ref` points to a local file that does not exist, or uses a scheme other than `http`, `https` or `file` | `invalid ref "./nope.yaml#/Pet"` |
 | `UnresolvedReferencesError` | error | resolving the whole document fails on any `$ref`; skipped after an `InvalidReferenceError` | `some references could not be resolved in spec. First found: nil value has no field "Missing": JSON pointer error` |
 | `CannotResolveReferenceError` | error | a `$ref` in a parameter, a response, or a definition's `allOf` does not resolve when a later check follows it | `could not resolve reference in "/pets".GET to $ref #/parameters/Missing: object has no key "parameters": JSON pointer error` |
-| `DubiousAbsoluteRefWarning` | warning | a `$ref` is an absolute local path (`/x`, `file://`, `C:\`) outside the directory of the spec; today it always comes with an `InvalidReferenceError`, see [Known issues](#known-issues) | `$ref "/etc/x.yaml#/Pet" points to an absolute or local file location that escapes the spec's base path: this may be unsafe with adversarial specs` |
+| `DubiousAbsoluteRefWarning` | warning | a `$ref` is an absolute local path (`/x`, `file://`, `C:\`) outside the directory of the spec | `$ref "/etc/x.yaml#/Pet" points to an absolute or local file location that escapes the spec's base path: this may be unsafe with adversarial specs` |
 | `DubiousMultipleHostsWarning` | warning | remote `$ref`s point to two or more hosts | `$ref values point to 2 distinct remote hosts (a.example.com, b.example.com): a spec referencing multiple hosts may be unsafe` |
 
 One broken `$ref` usually gives two or three of these messages:
@@ -193,6 +194,9 @@ The meta-schema rejects a scope listed twice in one requirement: `security.0.oau
 | `UnusedParamWarning` | warning | no `$ref` points to a parameter under the top-level `parameters` | `parameter "#/parameters/limit" is not used anywhere` |
 | `UnusedResponseWarning` | warning | no `$ref` points to a response under the top-level `responses` | `response "#/responses/NotFound" is not used anywhere` |
 
+Any local `$ref` counts as a use, wherever it sits and whether or not it is percent-encoded:
+`#/definitions/my%20pet` uses the definition `my pet`. A `$ref` into another file, such as
+`models.json#/definitions/Pet`, does not use the local `Pet`.
 A definition referenced only by another unused definition does not get a warning.
 Defaults and examples in unused top-level parameters and responses are not checked.
 
@@ -213,7 +217,7 @@ that enforces each one.
 
 | Rule | Checked by |
 |---|---|
-| `swagger` MUST be `"2.0"` | meta-schema; any other value panics, see [Known issues](#known-issues) |
+| `swagger` MUST be `"2.0"` | meta-schema; any other value stops validation after stage 1 |
 | `host` MUST be the host only, with no scheme nor sub-path | meta-schema |
 | `basePath` MUST start with `/` | meta-schema |
 | `schemes` values MUST be `http`, `https`, `ws` or `wss` | meta-schema |
@@ -261,27 +265,17 @@ Beyond the rules marked "not checked" above:
 
 These are defects in the current release, listed so that a reader can tell a defect from intended behaviour.
 
-* `swagger: "3.0"` makes `Validate` panic with a nil pointer dereference in `loads.Document.Pristine`,
-  which ignores the error that `loads.Analyzed` returns for a version other than `2.0`.
-* Any absolute local `$ref` gives `InvalidReferenceError`, even when the file exists beneath the spec's directory:
-  `spec.Ref.IsValidURI` joins the spec's directory with a path that is already absolute.
-* `DubiousAbsoluteRefWarning` compares paths as strings, so its result depends on whether the spec path was given
-  as relative or absolute.
 * A malformed `$ref` in a schema, such as `%zz`, is dropped without an error by `go-openapi/spec`.
+* `UnresolvedReferencesError` has no location when the `$ref` that fails points into another file, as in
+  `models.json#/Nope` or a `models.json` that does not parse: `firstUnresolvableRef` only locates local `$ref`s.
 * Every meta-schema error on a parameter is reported twice: once at `parameters.0` and once at `parameters.<name>`.
   The `oneOf` alternatives add messages such as `parameters.0.in in body should be one of [header]`.
-* `PathOverlapError` reports a false overlap between a literal segment `X` and a `{name}`, as in `/pets/X` and
-  `/pets/{id}`.
-* `NonUniqueOperationIDError` reports a false duplicate when an `operationId` equals `METHOD path` of an operation
-  that has no `operationId`.
 * `PathParamGarbledWarning` fires on white space only, although its message mentions `{` and `}`.
 * `RefShouldNotHaveSiblingsWarning` fires only when another `$ref` in the document fails to resolve.
 * An invalid `pattern` in a response schema adds a `DefaultValueInDoesNotValidateError` and an
   `ExampleValueInDoesNotValidateError`, although the spec has no default and no example.
 * One invalid `pattern` in a definition reached from a response is reported twice, at both locations.
   `InvalidPatternInError` labels definitions `in body`.
-* `UnusedDefinitionWarning` fires for a definition used only from a parameter `$ref`, and for keys that need
-  percent-encoding in a `$ref`.
 * `CircularAncestryDefinitionError` names the definition, not the loop.
 * Message text: `"getPet",path` lacks a space, "stricly" and "probably no what you want" are misspelt,
   `RefNotAllowedInHeaderError` prints a stray `":`.

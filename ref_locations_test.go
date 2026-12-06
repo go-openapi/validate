@@ -188,7 +188,7 @@ func TestRefLocations_ReportedThroughSpecValidation(t *testing.T) {
 	  "swagger": "2.0",
 	  "info": {"title": "t", "version": "1"},
 	  "paths": {"/pets": {"get": {"operationId": "g", "responses": {"200": {"description": "ok"}}}}},
-	  "definitions": {"Bad": {"$ref": "file:///etc/passwd"}}
+	  "definitions": {"Bad": {"$ref": "file:///no-such-dir/models.json"}}
 	}`
 
 	doc, err := loads.Analyzed(json.RawMessage(raw), "")

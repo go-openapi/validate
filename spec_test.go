@@ -972,3 +972,200 @@ func TestSpec_DoesNotMutateDocument(t *testing.T) {
 	require.NotNil(t, bag.AdditionalProperties.Schema)
 	assert.EqualT(t, "#/definitions/Item", bag.AdditionalProperties.Schema.Ref.String())
 }
+
+func TestSpec_UnsupportedVersion(t *testing.T) {
+	const expected = "swagger in body should be one of [2.0]"
+
+	load := func(t *testing.T, version string) *loads.Document {
+		t.Helper()
+		doc, err := loads.Analyzed(json.RawMessage(
+			`{"swagger":"`+version+`","info":{"title":"t","version":"1"},"paths":{}}`,
+		), "")
+		require.NoError(t, err)
+
+		return doc
+	}
+
+	for _, version := range []string{"3.0", "1.2"} {
+		for _, continueOnErrors := range []bool{false, true} {
+			name := version
+			if continueOnErrors {
+				name += "/continue on errors"
+			}
+
+			t.Run(name, func(t *testing.T) {
+				doc := load(t, version)
+				validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+				validator.SetContinueOnErrors(continueOnErrors)
+
+				var errs *Result
+				require.NotPanics(t, func() {
+					errs, _ = validator.Validate(doc)
+				})
+				require.Len(t, errs.Errors, 1)
+				assert.EqualT(t, expected, errs.Errors[0].Error())
+			})
+		}
+	}
+
+	t.Run("with a meta-schema that accepts any version", func(t *testing.T) {
+		doc := load(t, "3.0")
+		validator := NewSpecValidator(new(spec.Schema), strfmt.Default)
+
+		var errs *Result
+		require.NotPanics(t, func() {
+			errs, _ = validator.Validate(doc)
+		})
+		require.Len(t, errs.Errors, 1)
+		assert.EqualT(t, expected, errs.Errors[0].Error())
+	})
+}
+
+func TestSpec_DuplicateOperationIDs(t *testing.T) {
+	duplicates := func(t *testing.T, paths string) []string {
+		t.Helper()
+		doc, err := loads.Analyzed(json.RawMessage(
+			`{"swagger":"2.0","info":{"title":"t","version":"1"},"paths":`+paths+`}`,
+		), "")
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		errs, _ := validator.Validate(doc)
+
+		var found []string
+		for _, e := range errs.Errors {
+			if strings.Contains(e.Error(), "is defined") {
+				found = append(found, e.Error())
+			}
+		}
+
+		return found
+	}
+
+	t.Run("an operationId equal to METHOD path of an operation without one is not a duplicate", func(t *testing.T) {
+		assert.Empty(t, duplicates(t, `{
+			"/a":{"get":{"responses":{"200":{"description":"ok"}}}},
+			"/b":{"get":{"operationId":"GET /a","responses":{"200":{"description":"ok"}}}}
+		}`))
+	})
+
+	t.Run("a repeated operationId is a duplicate", func(t *testing.T) {
+		assert.Equal(t, []string{`"GET /a" is defined 2 times`}, duplicates(t, `{
+			"/a":{"get":{"operationId":"GET /a","responses":{"200":{"description":"ok"}}}},
+			"/b":{"get":{"operationId":"GET /a","responses":{"200":{"description":"ok"}}}}
+		}`))
+	})
+}
+
+func TestSpec_PathOverlap(t *testing.T) {
+	overlaps := func(t *testing.T, paths ...string) []string {
+		t.Helper()
+		items := make([]string, 0, len(paths))
+		for _, p := range paths {
+			var params []string
+			for _, name := range pathHelp.extractPathParams(p) {
+				params = append(params, `{"name":"`+strings.Trim(name, "{}")+`","in":"path","required":true,"type":"string"}`)
+			}
+			items = append(items, `"`+p+`":{"get":{"parameters":[`+strings.Join(params, ",")+
+				`],"responses":{"200":{"description":"ok"}}}}`)
+		}
+		doc, err := loads.Analyzed(json.RawMessage(
+			`{"swagger":"2.0","info":{"title":"t","version":"1"},"paths":{`+strings.Join(items, ",")+`}}`,
+		), "")
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		errs, _ := validator.Validate(doc)
+
+		found := make([]string, 0, len(errs.Errors))
+		for _, e := range errs.Errors {
+			found = append(found, e.Error())
+		}
+
+		return found
+	}
+
+	t.Run("a literal segment X does not overlap with a parameter", func(t *testing.T) {
+		assert.Empty(t, overlaps(t, "/pets/X", "/pets/{id}"))
+		assert.Empty(t, overlaps(t, "/pets/X/toys", "/pets/{id}/toys"))
+		assert.Empty(t, overlaps(t, "/pets/aXb", "/pets/a{id}b"))
+	})
+
+	t.Run("paths differing only by parameter names overlap", func(t *testing.T) {
+		assert.Equal(t, []string{"path /pets/{id} overlaps with /pets/{name}"},
+			overlaps(t, "/pets/{id}", "/pets/{name}"),
+		)
+		assert.Equal(t, []string{"path /a{x}b overlaps with /a{y}b"},
+			overlaps(t, "/a{x}b", "/a{y}b"),
+		)
+	})
+}
+
+func TestSpec_UnusedComponents(t *testing.T) {
+	unused := func(t *testing.T, doc string) []string {
+		t.Helper()
+		d, err := loads.Analyzed(json.RawMessage(doc), "")
+		require.NoError(t, err)
+
+		validator := NewSpecValidator(d.Schema(), strfmt.Default)
+		validator.SetContinueOnErrors(true)
+		_, warnings := validator.Validate(d)
+
+		var found []string
+		for _, w := range warnings.Errors {
+			if strings.Contains(w.Error(), "is not used anywhere") {
+				found = append(found, w.Error())
+			}
+		}
+
+		return found
+	}
+
+	const head = `"swagger":"2.0","info":{"title":"t","version":"1"},`
+
+	t.Run("a percent-encoded $ref uses the component", func(t *testing.T) {
+		assert.Empty(t, unused(t, `{`+head+`
+			"paths":{"/a":{"post":{
+				"parameters":[{"$ref":"#/parameters/my%20param"}],
+				"responses":{"200":{"$ref":"#/responses/my%20response"}}
+			}}},
+			"parameters":{"my param":{"name":"body","in":"body","schema":{"$ref":"#/definitions/my%20pet"}}},
+			"responses":{"my response":{"description":"ok"}},
+			"definitions":{"my pet":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a JSON pointer escaped $ref uses the component", func(t *testing.T) {
+		assert.Empty(t, unused(t, `{`+head+`
+			"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","schema":{
+				"type":"array","items":[{"$ref":"#/definitions/a~1b"},{"$ref":"#/definitions/c~0d"}]
+			}}}}}},
+			"definitions":{"a/b":{"type":"object"},"c~d":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a $ref in the place of a parameter uses the definition", func(t *testing.T) {
+		assert.Empty(t, unused(t, `{`+head+`
+			"paths":{"/a":{"post":{
+				"parameters":[{"$ref":"#/definitions/Pet"}],
+				"responses":{"200":{"description":"ok"}}
+			}}},
+			"definitions":{"Pet":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a component without a $ref is unused", func(t *testing.T) {
+		assert.Equal(t, []string{
+			`parameter "#/parameters/my param" is not used anywhere`,
+			`response "#/responses/my response" is not used anywhere`,
+			`definition "#/definitions/my pet" is not used anywhere`,
+		}, unused(t, `{`+head+`
+			"paths":{"/a":{"get":{"responses":{"200":{"description":"ok","schema":{"$ref":"models.json#/definitions/my%20pet"}}}}}},
+			"parameters":{"my param":{"name":"q","in":"query","type":"string"}},
+			"responses":{"my response":{"description":"ok"}},
+			"definitions":{"my pet":{"type":"object"}}
+		}`))
+	})
+}
