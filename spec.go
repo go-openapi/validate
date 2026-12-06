@@ -98,6 +98,12 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 		return errs, warnings // no point in continuing
 	}
 
+	if version := sd.Version(); version != "" && version != swaggerVersion {
+		// loads.Document.Pristine panics on any version other than 2.0, and the other
+		// checks assume a 2.0 document: check the document against the meta-schema only.
+		return s.validateUnsupportedVersion(sd, version), warnings
+	}
+
 	// Validation expands what it walks - schemata, but also parameters, path items and responses -
 	// and expansion rewrites what it is given. Take one copy of the whole document here and work
 	// on that, so the caller gets back the document it handed over. Raw() still reads the bytes as
@@ -196,6 +202,33 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 // SetContinueOnErrors sets the ContinueOnErrors option for this validator.
 func (s *SpecValidator) SetContinueOnErrors(c bool) {
 	s.Options.ContinueOnErrors = c
+}
+
+// validateUnsupportedVersion checks a document whose swagger field is not 2.0 against the
+// meta-schema, and against nothing else.
+//
+// The 2.0 meta-schema rejects any other version. If the validator was built with a schema
+// that does not, the version is rejected here, so the result always holds an error.
+func (s *SpecValidator) validateUnsupportedVersion(sd *loads.Document, version string) *Result {
+	errs := new(Result)
+
+	var obj any
+	if err := json.Unmarshal(sd.Raw(), &obj); err != nil {
+		errs.AddErrors(invalidDocumentMsg())
+
+		return errs
+	}
+
+	schv := newSchemaValidator(s.schema, nil, rootPath(), s.KnownFormats, s.schemaOptions)
+	errs.Merge(schv.Validate(obj))
+
+	if !errs.HasErrors() {
+		errs.addErrorsAt(newPathSegments(swaggerSwagger),
+			errors.EnumFail(swaggerSwagger, swaggerBody, version, []any{swaggerVersion}),
+		)
+	}
+
+	return errs
 }
 
 func (s *SpecValidator) validateNonEmptyPathParamNames() *Result {

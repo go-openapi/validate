@@ -38,6 +38,7 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 
 `SpecValidator.Options.ContinueOnErrors` decides whether a stage runs after an earlier one found errors.
 It defaults to `false`: validation stops after stage 1, after stage 2, or after stage 3, as soon as errors exist.
+A document whose `swagger` field holds a value other than `"2.0"` stops after stage 1, whatever the option says.
 [`SetContinueOnErrors`][set-continue] changes the default for every validator created afterwards.
 `swagger validate` sets it to `true`, unless you pass `--stop-on-error`.
 
@@ -213,7 +214,7 @@ that enforces each one.
 
 | Rule | Checked by |
 |---|---|
-| `swagger` MUST be `"2.0"` | meta-schema; any other value panics, see [Known issues](#known-issues) |
+| `swagger` MUST be `"2.0"` | meta-schema; any other value stops validation after stage 1 |
 | `host` MUST be the host only, with no scheme nor sub-path | meta-schema |
 | `basePath` MUST start with `/` | meta-schema |
 | `schemes` values MUST be `http`, `https`, `ws` or `wss` | meta-schema |
@@ -261,8 +262,6 @@ Beyond the rules marked "not checked" above:
 
 These are defects in the current release, listed so that a reader can tell a defect from intended behaviour.
 
-* `swagger: "3.0"` makes `Validate` panic with a nil pointer dereference in `loads.Document.Pristine`,
-  which ignores the error that `loads.Analyzed` returns for a version other than `2.0`.
 * Any absolute local `$ref` gives `InvalidReferenceError`, even when the file exists beneath the spec's directory:
   `spec.Ref.IsValidURI` joins the spec's directory with a path that is already absolute.
 * `DubiousAbsoluteRefWarning` compares paths as strings, so its result depends on whether the spec path was given

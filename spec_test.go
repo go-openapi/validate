@@ -972,3 +972,51 @@ func TestSpec_DoesNotMutateDocument(t *testing.T) {
 	require.NotNil(t, bag.AdditionalProperties.Schema)
 	assert.EqualT(t, "#/definitions/Item", bag.AdditionalProperties.Schema.Ref.String())
 }
+
+func TestSpec_UnsupportedVersion(t *testing.T) {
+	const expected = "swagger in body should be one of [2.0]"
+
+	load := func(t *testing.T, version string) *loads.Document {
+		t.Helper()
+		doc, err := loads.Analyzed(json.RawMessage(
+			`{"swagger":"`+version+`","info":{"title":"t","version":"1"},"paths":{}}`,
+		), "")
+		require.NoError(t, err)
+
+		return doc
+	}
+
+	for _, version := range []string{"3.0", "1.2"} {
+		for _, continueOnErrors := range []bool{false, true} {
+			name := version
+			if continueOnErrors {
+				name += "/continue on errors"
+			}
+
+			t.Run(name, func(t *testing.T) {
+				doc := load(t, version)
+				validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+				validator.SetContinueOnErrors(continueOnErrors)
+
+				var errs *Result
+				require.NotPanics(t, func() {
+					errs, _ = validator.Validate(doc)
+				})
+				require.Len(t, errs.Errors, 1)
+				assert.EqualT(t, expected, errs.Errors[0].Error())
+			})
+		}
+	}
+
+	t.Run("with a meta-schema that accepts any version", func(t *testing.T) {
+		doc := load(t, "3.0")
+		validator := NewSpecValidator(new(spec.Schema), strfmt.Default)
+
+		var errs *Result
+		require.NotPanics(t, func() {
+			errs, _ = validator.Validate(doc)
+		})
+		require.Len(t, errs.Errors, 1)
+		assert.EqualT(t, expected, errs.Errors[0].Error())
+	})
+}

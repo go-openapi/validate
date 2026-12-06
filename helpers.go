@@ -59,6 +59,10 @@ const (
 	swaggerOperationID      = "operationId"
 	swaggerSecurity         = "security"
 	swaggerCollectionFormat = "collectionFormat"
+	swaggerSwagger          = "swagger"
+
+	// swaggerVersion is the only value of the swagger field this package validates.
+	swaggerVersion = "2.0"
 
 	// securitySchemeOAuth2 is the only security scheme type whose requirements carry scopes.
 	securitySchemeOAuth2 = "oauth2"
