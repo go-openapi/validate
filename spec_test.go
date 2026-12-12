@@ -794,7 +794,7 @@ func TestSpec_Issue1341(t *testing.T) {
 	// testing recursive walk with defaults and examples
 	res, _ := loadAndValidate(t, filepath.Join("testdata", "bugs", "1341", "fixture-1341-good.yaml"))
 	assert.Empty(t, res.Errors, " in fixture-1341-good.yaml")
-	assert.Len(t, res.Warnings, 1, " in fixture-1341-good.yaml")
+	assert.Empty(t, res.Warnings, " in fixture-1341-good.yaml")
 
 	res, _ = loadAndValidate(t, filepath.Join("testdata", "bugs", "1341", "fixture-1341.yaml"))
 	assert.Empty(t, res.Errors, "in fixture-1341.yaml")
@@ -1153,6 +1153,48 @@ func TestSpec_UnusedComponents(t *testing.T) {
 				"responses":{"200":{"description":"ok"}}
 			}}},
 			"definitions":{"Pet":{"type":"object"}}
+		}`))
+	})
+
+	t.Run("a discriminator uses its direct and transitive allOf subtypes", func(t *testing.T) {
+		assert.Equal(t, []string{
+			`definition "#/definitions/UnusedComposition" is not used anywhere`,
+			`definition "#/definitions/UnusedContainer" is not used anywhere`,
+			`definition "#/definitions/UnusedDiscriminator" is not used anywhere`,
+		}, unused(t, `{`+head+`
+			"paths":{"/pets":{"get":{"responses":{"200":{
+				"description":"ok","schema":{"$ref":"#/definitions/Pet~1type"}
+			}}}}},
+			"definitions":{
+				"Pet/type":{
+					"type":"object","discriminator":"kind","required":["kind"],
+					"properties":{"kind":{"type":"string"}}
+				},
+				"Dog":{"allOf":[{"$ref":"#/definitions/Pet~1%74ype"}]},
+				"Cat":{"allOf":[{"$ref":"#/definitions/Pet~1type"}]},
+				"Siamese":{"allOf":[{"$ref":"#/definitions/Cat"}]},
+				"PlainObject":{"type":"object"},
+				"UnusedComposition":{"allOf":[{"$ref":"#/definitions/PlainObject"}]},
+				"UnusedContainer":{"type":"object","properties":{"pet":{"$ref":"#/definitions/Pet~1type"}}},
+				"UnusedDiscriminator":{
+					"type":"object","discriminator":"kind","required":["kind"],
+					"properties":{"kind":{"type":"string"}}
+				}
+			}
+		}`))
+	})
+
+	t.Run("a subtype is the only reference to its discriminator base", func(t *testing.T) {
+		assert.Equal(t, []string{`definition "#/definitions/Unused" is not used anywhere`}, unused(t, `{`+head+`
+			"paths":{"/health":{"get":{"responses":{"200":{"description":"ok"}}}}},
+			"definitions":{
+				"Pet":{
+					"type":"object","discriminator":"kind","required":["kind"],
+					"properties":{"kind":{"type":"string"}}
+				},
+				"Dog":{"allOf":[{"$ref":"#/definitions/Pet"}]},
+				"Unused":{"type":"object"}
+			}
 		}`))
 	})
 

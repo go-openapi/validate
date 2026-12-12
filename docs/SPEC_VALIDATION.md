@@ -190,7 +190,7 @@ The meta-schema rejects a scope listed twice in one requirement: `security.0.oau
 
 | Message constant | Level | Fires when | Example message |
 |---|---|---|---|
-| `UnusedDefinitionWarning` | warning | no `$ref` points to a definition | `definition "#/definitions/Pet" is not used anywhere` |
+| `UnusedDefinitionWarning` | warning | nothing references a definition, either by `$ref` or through discriminator inheritance | `definition "#/definitions/Pet" is not used anywhere` |
 | `UnusedParamWarning` | warning | no `$ref` points to a parameter under the top-level `parameters` | `parameter "#/parameters/limit" is not used anywhere` |
 | `UnusedResponseWarning` | warning | no `$ref` points to a response under the top-level `responses` | `response "#/responses/NotFound" is not used anywhere` |
 
@@ -198,6 +198,10 @@ Any local `$ref` counts as a use, wherever it sits and whether or not it is perc
 `#/definitions/my%20pet` uses the definition `my pet`. A `$ref` into another file, such as
 `models.json#/definitions/Pet`, does not use the local `Pet`.
 A definition referenced only by another unused definition does not get a warning.
+A discriminator counts its named subtypes as used. The check follows chains of named definitions
+where each child lists a local `$ref` to its parent directly in its `allOf` array.
+For example, if `Dog` extends the discriminator base `Pet`, the reference in `Dog.allOf` uses
+`Pet`, and the discriminator uses `Dog`. Both count as used even if no operation references either.
 Defaults and examples in unused top-level parameters and responses are not checked.
 
 ## Names
