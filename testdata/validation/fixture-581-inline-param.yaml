@@ -58,8 +58,6 @@ paths:
           default: -600
       responses:
         200:
-      responses:
-        200:
           description: 'response exercising integer boundaries'
           schema:
             # TODO: should validate here too

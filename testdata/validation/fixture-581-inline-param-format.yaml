@@ -92,8 +92,6 @@ paths:
           default: -6
       responses:
         200:
-      responses:
-        200:
           description: 'response exercising integer boundaries'
           schema:
             $ref: '#/definitions/someIds'
