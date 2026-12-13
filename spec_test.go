@@ -399,6 +399,7 @@ func TestSpec_ValidateRequiredDefinitions(t *testing.T) {
 	assert.NotEmpty(t, res.Errors)
 }
 
+//nolint:maintidx // these are just sequential subtests. Not sure that putting them as top-level funcs would improve.
 func TestSpec_ValidateParameters(t *testing.T) {
 	validatorForDoc := func(doc *loads.Document) *SpecValidator {
 		// build a spec validator for some doc

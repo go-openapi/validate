@@ -38,6 +38,7 @@ func ExampleSpec() {
 	// Output: This spec is valid
 }
 
+//nolint:testableexamples // see comment below
 func ExampleSpec_second() {
 	// Example with high level spec validation call, without showing warnings
 
@@ -58,7 +59,7 @@ func ExampleSpec_second() {
 		fmt.Println("Could not load this spec:", err)
 	}
 
-	// NOTE: this example loads a spec from a live remote URL, so it is intentionally left
+	// NOTE: this example loads a spec from a complete spec, so it is intentionally left
 	// without an "// Output:" directive: Go compiles it (keeping it from bit-rotting and
 	// displaying it in godoc with the real URL) but does not execute it under "go test".
 	// Executing it made the suite flaky (the remote host intermittently returns HTTP 403),
@@ -94,6 +95,7 @@ func ExampleSpecValidator_Validate() {
 	// This spec has some validation warnings
 }
 
+//nolint:testableexamples // see comment below
 func ExampleSpecValidator_Validate_url() {
 	// Example of spec validation call with full result
 
@@ -115,7 +117,7 @@ func ExampleSpecValidator_Validate_url() {
 		}
 	}
 
-	// NOTE: this example loads a spec from a live remote URL, so it is intentionally left
+	// NOTE: this example loads a spec from a complete spec, so it is intentionally left
 	// without an "// Output:" directive: Go compiles it (keeping it from bit-rotting and
 	// displaying it in godoc with the real URL) but does not execute it under "go test".
 	// Executing it made the suite flaky (the remote host intermittently returns HTTP 403),
