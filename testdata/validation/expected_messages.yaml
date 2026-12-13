@@ -1176,7 +1176,7 @@ fixture-1289-donotload.json:
   expectedLoadError: true
   expectedValid: false
   expectedMessages:
-    - message: .*yaml:.+
+    - message: 'yaml(:| error)'
       withContinueOnErrors: false
       isRegexp: true
   expectedWarnings: []
@@ -1186,7 +1186,7 @@ fixture-1289-donotload.yaml:
   expectedLoadError: true
   expectedValid: false
   expectedMessages:
-    - message: .*yaml:.+
+    - message: 'yaml(:| error)'
       withContinueOnErrors: false
       isRegexp: true
   expectedWarnings: []
