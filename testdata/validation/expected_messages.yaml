@@ -696,14 +696,38 @@ fixture-581-inline-param.yaml:
       isRegexp: false
 fixture-581.yaml:
   comment: 'Issue#581 : value and type checking in constraints'
-  todo: 'this fixture puts constraints that overflow Go''s types into a document - "maximum: 9223372036854775807000", "18446744073709551615", "18446744073709551616" - to see what validate makes of them. It no longer gets that far: the YAML conversion refuses an integer beyond int64, so the document never unmarshals and no validator runs. What it demonstrates today is the unmarshalling error, and how little that error says - it names the offending value but not the field it came from, so a reader has to grep the document for it. There is no workaround in the current model, where a value becomes a Go type before anything can look at it. Reaching validation again needs the parser rewrite that drops early conversion to native types; expectedLoadError goes back to false then.'
-  expectedLoadError: true
+  todo: 'this fixture puts constraints that overflow Go''s types into a document - "maximum: 9223372036854775807000", "18446744073709551615", "18446744073709551616". The document loads, but validate reports none of these constraints: the spec model holds a maximum as a float64, which takes them all. The messages are about the default of uint8, and the query parameter that has a schema.'
+  expectedLoadError: false
   expectedValid: false
   expectedMessages:
-    - message: 'Expecting integer content: strconv.ParseInt: parsing "18446744073709551615": value out of range'
+    - message: '"paths./fixture.get.parameters.0" must validate one and only one schema (oneOf). Found none valid'
       withContinueOnErrors: false
       isRegexp: false
-  expectedWarnings: []
+    - message: 'paths./fixture.get.parameters.0.in in body should be one of [body]'
+      withContinueOnErrors: false
+      isRegexp: false
+    - message: 'invalid definition as Schema for parameter myid in query in operation "op1"'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: '"paths./fixture.get.parameters.myid" must validate one and only one schema (oneOf). Found none valid'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./fixture.get.parameters.myid.in in body should be one of [body]'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'default value for myid in query does not validate its schema'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./fixture.get.parameters.myid.uint8.default in body should be less than or equal to 255'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'definitions.myId.uint8.default in body should be less than or equal to 255'
+      withContinueOnErrors: true
+      isRegexp: false
+  expectedWarnings:
+    - message: 'definition "#/definitions/myId" is not used anywhere'
+      withContinueOnErrors: true
+      isRegexp: false
 fixture-859-2.yaml:
   comment: 'Issue#859: clear message on unresolved $ref. Additional scenario with items'
   todo:
