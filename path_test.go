@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -80,6 +81,20 @@ func TestPathSegmentsRendering(t *testing.T) {
 	}
 }
 
+func TestPathSegmentsDeepPointer(t *testing.T) {
+	t.Parallel()
+
+	path := rootPath()
+	for range 32 {
+		path = path.structuralChild("properties").child("a~/b")
+	}
+	want := strings.Repeat("/properties/a~0~1b", 32)
+	assert.EqualT(t, want, path.pointer())
+
+	path = path.childAs("0", "first").child("").cosmeticChild("missing").child("ignored")
+	assert.EqualT(t, want+"/0/", path.pointer())
+}
+
 func TestPathSegmentsDisplayDiffersFromPointer(t *testing.T) {
 	t.Parallel()
 
@@ -94,8 +109,6 @@ func TestPathSegmentsDisplayDiffersFromPointer(t *testing.T) {
 		t.Parallel()
 
 		assert.EqualT(t, "1", path.last(), "expected the token the document uses")
-		assert.True(t, path.hasSuffix(newPathSegments("parameters", "1")))
-		assert.False(t, path.hasSuffix(newPathSegments("parameters", "tags")))
 		assert.EqualT(t, "paths./pets.get.parameters", path.trimIndexes().dotted())
 	})
 
@@ -130,27 +143,19 @@ func TestPathSegmentsStructuralTokensAreAddressedNotShown(t *testing.T) {
 		assert.EqualT(t, swaggerExamples, inside.last())
 		assert.EqualT(t, "200", inside.beforeLast())
 	})
-
-	t.Run("structural tokens still address", func(t *testing.T) {
-		t.Parallel()
-
-		assert.True(t, path.hasSuffix(newPathSegments("properties", "name", "default")),
-			"expected structure to see the token a document uses")
-	})
 }
 
-func TestPathSegmentsAppendIsCopyOnWrite(t *testing.T) {
+func TestPathSegmentsShareImmutablePrefix(t *testing.T) {
 	t.Parallel()
 
-	// a parent spawning several children is the common case: each child must
-	// get its own backing array, or siblings overwrite one another.
-	parent := newPathSegments("definitions", "Pet")
-	require.Equal(t, 2, len(parent))
+	parent := newPathSegments("definitions").child("Pet")
+	require.Equal(t, 2, parent.len())
 
 	first := parent.child("name")
 	second := parent.child("age")
 	third := parent.item(3)
 
+	assert.True(t, first.tail.parent == parent.tail && second.tail.parent == parent.tail)
 	assert.Equal(t, "definitions.Pet", parent.dotted())
 	assert.Equal(t, "definitions.Pet.name", first.dotted())
 	assert.Equal(t, "definitions.Pet.age", second.dotted())
@@ -198,20 +203,12 @@ func TestPathSegmentsInspection(t *testing.T) {
 	})
 }
 
-func TestPathSegmentsHasSuffix(t *testing.T) {
+func TestPathSegmentsHasRepeatedSuffix(t *testing.T) {
 	t.Parallel()
 
-	path := newPathSegments("definitions", "Pet", "friends", "Pet")
-
-	assert.True(t, path.hasSuffix(newPathSegments("Pet")))
-	assert.True(t, path.hasSuffix(newPathSegments("friends", "Pet")))
-	assert.True(t, path.hasSuffix(path))
-	assert.True(t, path.hasSuffix(rootPath()), "expected the empty suffix to always match")
-
-	assert.False(t, path.hasSuffix(newPathSegments("friends")))
-	assert.False(t, path.hasSuffix(newPathSegments("Dog")))
-	assert.False(t, path.hasSuffix(newPathSegments("definitions", "Pet", "friends", "Pet", "name")))
-
-	// tokens are compared whole: no mid-token match like the dotted string used to allow
-	assert.False(t, newPathSegments("abc").hasSuffix(newPathSegments("bc")))
+	assert.False(t, rootPath().hasRepeatedSuffix())
+	assert.False(t, newPathSegments("abc", "bc").hasRepeatedSuffix())
+	assert.False(t, newPathSegments("Pet", "friends", "Pet").hasRepeatedSuffix())
+	assert.True(t, newPathSegments("definitions", "Pet", "Pet").hasRepeatedSuffix())
+	assert.True(t, newPathSegments("definitions", "Pet", "friends", "Pet").childAs("friends", "buddies").hasRepeatedSuffix())
 }

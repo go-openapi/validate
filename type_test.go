@@ -256,7 +256,7 @@ func TestType_schemaInfoForType(t *testing.T) {
 	}
 
 	v := newTypeValidator(
-		nil, "", nil, false, "", nil,
+		rootPath(), "", nil, false, "", nil,
 	)
 
 	t.Run("should not apply", func(t *testing.T) {

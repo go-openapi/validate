@@ -54,7 +54,7 @@ func expectOnlyInvalid(t *testing.T, ov EntityValidator, dataValid, dataInvalid 
 }
 
 func TestItemsMustBeTypeArray(t *testing.T) {
-	ov := newObjectValidator(nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	ov := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	dataValid := itemsFixture()
 	dataInvalid := map[string]any{
 		"type":  "object",
@@ -67,7 +67,7 @@ func TestItemsMustBeTypeArray(t *testing.T) {
 }
 
 func TestItemsMustHaveType(t *testing.T) {
-	ov := newObjectValidator(nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	ov := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	dataValid := itemsFixture()
 	dataInvalid := map[string]any{
 		"items": "dummy",
@@ -79,7 +79,7 @@ func TestItemsMustHaveType(t *testing.T) {
 }
 
 func TestTypeArrayMustHaveItems(t *testing.T) {
-	ov := newObjectValidator(nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	ov := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	dataValid := itemsFixture()
 	dataInvalid := map[string]any{
 		"type": "array",
@@ -95,13 +95,13 @@ func TestTypeArrayMustHaveItems(t *testing.T) {
 // to simulate with specs
 // (this one is a trivial, just to check all methods are filled).
 func TestObjectValidator_EdgeCases(t *testing.T) {
-	s := newObjectValidator(nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	s := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	s.setPath(newPathSegments("path"))
 	assert.EqualT(t, "path", s.Path.dotted())
 }
 
 func TestObjectValidatorApply(t *testing.T) {
-	s := newObjectValidator(nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	s := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	require.TrueT(t, s.Applies(&spec.Schema{}, reflect.Map))
 	require.FalseT(t, s.Applies(&spec.Response{}, reflect.Map))
 	require.FalseT(t, s.Applies(&struct{}{}, reflect.Map))
@@ -171,7 +171,7 @@ func TestObjectValidatorPatternProperties(t *testing.T) {
 
 func TestObjectValidatorNilData(t *testing.T) {
 	t.Run("object Validate should NOT panic on nil data", func(t *testing.T) {
-		s := newObjectValidator(nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		s := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.NotPanics(t, func() {
 			_ = s.Validate(nil)
 		})
@@ -182,14 +182,14 @@ func TestObjectValidatorNilData(t *testing.T) {
 	})
 
 	t.Run("object Validate should validate required on nil data", func(t *testing.T) {
-		s := newObjectValidator(nil, "", nil, nil, []string{wantedProp}, nil, nil, nil, nil, nil, nil)
+		s := newObjectValidator(rootPath(), "", nil, nil, []string{wantedProp}, nil, nil, nil, nil, nil, nil)
 		res := s.Validate(nil)
 		require.NotNil(t, res)
 		require.NotEmpty(t, res.Errors)
 	})
 
 	t.Run("object Validate should NOT panic on unexpected input", func(t *testing.T) {
-		s := newObjectValidator(nil, "", nil, nil, []string{wantedProp}, nil, nil, nil, nil, nil, nil)
+		s := newObjectValidator(rootPath(), "", nil, nil, []string{wantedProp}, nil, nil, nil, nil, nil, nil)
 		res := s.Validate(map[string]string{wantedProp: "not expected"})
 		require.NotNil(t, res)
 		require.Len(t, res.Errors, 1)
@@ -197,7 +197,7 @@ func TestObjectValidatorNilData(t *testing.T) {
 	})
 
 	t.Run("object Validate should NOT panic on nil input (with array type check)", func(t *testing.T) {
-		s := newObjectValidator(nil, "", nil, nil, []string{wantedProp}, nil, nil, nil, nil, nil, &SchemaValidatorOptions{
+		s := newObjectValidator(rootPath(), "", nil, nil, []string{wantedProp}, nil, nil, nil, nil, nil, &SchemaValidatorOptions{
 			EnableArrayMustHaveItemsCheck: true,
 			EnableObjectArrayTypeCheck:    true,
 		})

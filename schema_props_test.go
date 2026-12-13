@@ -18,7 +18,7 @@ import (
 func TestSchemaPropsValidator_EdgeCases(t *testing.T) {
 	t.Run("should validate props against empty validator", func(t *testing.T) {
 		s := newSchemaPropsValidator(
-			nil, "", nil, nil, nil, nil, nil, nil, strfmt.Default, nil, nil)
+			rootPath(), "", nil, nil, nil, nil, nil, nil, strfmt.Default, nil, nil)
 		s.setPath(newPathSegments("path"))
 		assert.EqualT(t, "path", s.Path.dotted())
 	})

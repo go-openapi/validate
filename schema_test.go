@@ -203,6 +203,23 @@ func TestSchemaValidator_SchemaOptions(t *testing.T) {
 	assert.FalseT(t, result.IsValid())
 }
 
+func TestSchemaValidator_ValidatePointerToStruct(t *testing.T) {
+	schema := new(spec.Schema)
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"type": "object",
+		"properties": {"count": {"type": "integer", "minimum": 1}},
+		"required": ["count"]
+	}`), schema))
+
+	data := &struct {
+		Count int `json:"count"`
+	}{Count: 1}
+	require.NoError(t, AgainstSchema(schema, &data, strfmt.Default))
+
+	data.Count = 0
+	require.Error(t, AgainstSchema(schema, &data, strfmt.Default))
+}
+
 func TestSchemaValidator_TypeArray_Issue83(t *testing.T) {
 	schemaJSON := `
 {

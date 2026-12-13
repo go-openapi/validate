@@ -180,7 +180,7 @@ func (h *errorHelper) sErrAt(at pathSegments, err errors.Error, recycle bool) *R
 }
 
 func (h *errorHelper) addPointerError(res *Result, err error, ref string, fromPath string) *Result {
-	return h.addPointerErrorAt(res, nil, err, ref, fromPath)
+	return h.addPointerErrorAt(res, rootPath(), err, ref, fromPath)
 }
 
 // addPointerErrorAt provides more context on error messages reported by the

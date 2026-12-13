@@ -129,7 +129,7 @@ func (i *itemsValidator) typeValidator() valueValidator {
 
 func (i *itemsValidator) commonValidator() valueValidator {
 	return newBasicCommonValidator(
-		nil, // located by the item index, set on each Validate call
+		rootPath(), // located by the item index, set on each Validate call
 		i.in,
 		i.items.Default,
 		i.items.Enum,
@@ -139,7 +139,7 @@ func (i *itemsValidator) commonValidator() valueValidator {
 
 func (i *itemsValidator) sliceValidator() valueValidator {
 	return newBasicSliceValidator(
-		nil, // located by the item index, set on each Validate call
+		rootPath(), // located by the item index, set on each Validate call
 		i.in,
 		i.items.Default,
 		i.items.MaxItems,
@@ -154,7 +154,7 @@ func (i *itemsValidator) sliceValidator() valueValidator {
 
 func (i *itemsValidator) numberValidator() valueValidator {
 	return newNumberValidator(
-		nil, // located by the item index, set on each Validate call
+		rootPath(), // located by the item index, set on each Validate call
 		i.in,
 		i.items.Default,
 		i.items.MultipleOf,
@@ -170,7 +170,7 @@ func (i *itemsValidator) numberValidator() valueValidator {
 
 func (i *itemsValidator) stringValidator() valueValidator {
 	return newStringValidator(
-		nil, // located by the item index, set on each Validate call
+		rootPath(), // located by the item index, set on each Validate call
 		i.in,
 		i.items.Default,
 		false, // Required
@@ -184,7 +184,7 @@ func (i *itemsValidator) stringValidator() valueValidator {
 
 func (i *itemsValidator) formatValidator() valueValidator {
 	return newFormatValidator(
-		nil, // located by the item index, set on each Validate call
+		rootPath(), // located by the item index, set on each Validate call
 		i.in,
 		i.items.Format,
 		i.KnownFormats,

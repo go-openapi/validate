@@ -338,11 +338,12 @@ func (o *objectValidator) validatePropertiesSchema(val map[string]any, res *Resu
 
 	for _, pName := range sortedKeys(o.Properties) {
 		*pSchema = o.Properties[pName]
-		rName := o.Path.child(pName)
 
 		// Recursively validates each property against its schema
 		v, ok := val[pName]
 		if ok {
+			rName := o.Path.child(pName)
+
 			r := newSchemaValidator(pSchema, o.Root, rName, o.KnownFormats, o.Options).Validate(v)
 			res.mergeForField(val, pName, r)
 
