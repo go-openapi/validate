@@ -136,6 +136,66 @@ func TestPointerResolution_ThroughARef(t *testing.T) {
 		found[`in operation "a", default value in response 200 does not validate its schema`])
 }
 
+func TestPointerResolution_PercentEncodedRef(t *testing.T) {
+	t.Parallel()
+
+	// a $ref is a URI, so a name the document holds as is may be percent-encoded in it
+	for _, tc := range []struct{ name, ref string }{
+		{name: "pet", ref: "pet"},
+		{name: "my pet", ref: "my%20pet"},
+		{name: "my pet", ref: "my pet"},
+		{name: "Café", ref: "Caf%C3%A9"},
+		{name: "my pet/x", ref: "my%20pet~1x"},
+	} {
+		t.Run(tc.ref, func(t *testing.T) {
+			t.Parallel()
+
+			t.Run("a finding below the $ref is followed to the definition", func(t *testing.T) {
+				t.Parallel()
+
+				found := locatedFindings(t, `{"swagger":"2.0","info":{"title":"t","version":"1"},
+ "paths":{"/a":{"get":{"operationId":"a","responses":{"200":{"description":"ok",
+   "schema":{"$ref":"#/definitions/`+tc.ref+`"}}}}}},
+ "definitions":{"`+tc.name+`":{"type":"object","properties":{"n":{"type":"integer","default":"nope"}}}}}`)
+
+				assert.EqualT(t, "/definitions/"+jsonpointer.Escape(tc.name)+"/properties/n/default",
+					found[`paths./a.get.responses.200.n.default in body must be of type integer: "string"`])
+			})
+
+			t.Run("an unresolvable reference is told from the encoded one", func(t *testing.T) {
+				t.Parallel()
+
+				found := locatedFindings(t, `{"swagger":"2.0","info":{"title":"t","version":"1"},
+ "paths":{"/a":{"get":{"operationId":"a","responses":{"200":{"description":"ok",
+   "schema":{"$ref":"#/definitions/`+tc.ref+`"}}}}},
+          "/b":{"get":{"operationId":"b","responses":{"200":{"description":"ok",
+   "schema":{"$ref":"#/definitions/`+tc.ref+`2"}}}}}},
+ "definitions":{"`+tc.name+`":{"type":"object"}}}`)
+
+				var unresolved []string
+				for message, pointer := range found {
+					if strings.Contains(message, "could not be resolved") {
+						unresolved = append(unresolved, pointer)
+					}
+				}
+				assert.Equal(t, []string{"/paths/~1b/get/responses/200/schema"}, unresolved)
+			})
+
+			t.Run("a shared parameter is located by its index", func(t *testing.T) {
+				t.Parallel()
+
+				found := locatedFindings(t, `{"swagger":"2.0","info":{"title":"t","version":"1"},
+ "paths":{"/a":{"get":{"operationId":"a","parameters":[{"$ref":"#/parameters/`+tc.ref+`"}],
+   "responses":{"200":{"description":"ok"}}}}},
+ "parameters":{"`+tc.name+`":{"name":"q","in":"query","type":"string","pattern":"["}}}`)
+
+				assert.EqualT(t, "/paths/~1a/get/parameters/0",
+					found[`operation "a" has invalid pattern in param "q": "["`])
+			})
+		})
+	}
+}
+
 // TestPointerResolution_EveryFixture is the standing guarantee: no document in
 // the corpus may report a location that addresses nothing.
 func TestPointerResolution_EveryFixture(t *testing.T) {
