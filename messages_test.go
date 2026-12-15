@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	yaml "github.com/go-openapi/go-yaml"
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
-	yaml "go.yaml.in/yaml/v3"
 )
 
 // This debug environment variable allows to report and capture actual validation messages
