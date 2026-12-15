@@ -121,8 +121,13 @@ func TestDeterministic_FullReport(t *testing.T) {
 	t.Parallel()
 
 	// a whole report is a much finer probe than a single finding: every map a
-	// check walks contributes to it, so a handful of runs suffice
-	const runs = 20
+	// check walks contributes to it, so a handful of runs suffice.
+	// Under -race each run is several times slower, and the race detector adds
+	// nothing to a check on ordering: 5 runs still catch an unstable walk.
+	runs := 20
+	if raceEnabled {
+		runs = 5
+	}
 
 	for _, fixture := range []string{
 		filepath.Join("testdata", "validation", "fixture-1231.yaml"),

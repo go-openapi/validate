@@ -37,6 +37,8 @@ jobs:
           -tags poolsdebug
           -count 1
           -timeout 30m
+          .
+          ./internal/testintegration/...
 
   # Single gate job for branch protection rules
   integration-test:
