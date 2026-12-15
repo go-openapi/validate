@@ -31,7 +31,6 @@ import (
 // lists they name. The file is written back with [ast.Renderer.VerbatimFile],
 // which copies every untouched line as it was written, comments included.
 // A deleted entry takes the comment above it along.
-// A message added to a list that already has entries is written on one line, as a flow mapping.
 //
 // Run it with:
 //
@@ -202,7 +201,7 @@ func applyActions(t *testing.T, path listPath, entry *ast.MappingValueNode, deco
 	require.EqualT(t, decoded, length, "%s/%s: node count and decoded count disagree", path.fixture, path.list)
 
 	var deletes []int
-	var adds []*ast.MappingNode
+	var adds []ast.Node
 	for _, a := range plan {
 		switch a.kind {
 		case actionPatch:
@@ -217,36 +216,15 @@ func applyActions(t *testing.T, path listPath, entry *ast.MappingValueNode, deco
 	}
 
 	for _, idx := range slices.Backward(deletes) {
-		if idx == 0 {
-			// The parser gives the comment above the first entry to the sequence, not to the entry,
-			// so Remove(0) would leave it above the next entry. Remove it as Remove does for the others.
-			// TODO: drop once go-yaml attaches that comment to the entry, or documents the exception.
-			if comment := seq.GetComment(); comment != nil {
-				comment.Remove()
-			}
-		}
 		require.NoError(t, seq.Remove(idx))
 	}
 
 	switch {
 	case len(adds) > 0 && (!isSeq || seq.IsFlowStyle):
 		// "[]" gains entries: write the list as a block instead.
-		// The renderer lays a new sequence out from the tree, so its entries keep the block style.
-		values := make([]ast.Node, 0, len(adds))
-		for _, add := range adds {
-			values = append(values, add)
-		}
-		require.NoError(t, entry.Replace(ast.Seq(values...)))
+		require.NoError(t, entry.Replace(ast.Seq(adds...)))
 	case len(adds) > 0:
-		// go-yaml v0.0.6 writes the lines after the first of a block mapping inserted into a sequence at column 0,
-		// which turns its keys into keys of the root. A flow mapping is written on one line and placed right.
-		// TODO: insert block mappings once go-yaml places them.
-		values := make([]ast.Node, 0, len(adds))
-		for _, add := range adds {
-			add.SetIsFlowStyle(true)
-			values = append(values, add)
-		}
-		require.NoError(t, seq.Insert(seq.Len(), values...))
+		require.NoError(t, seq.Insert(seq.Len(), adds...))
 	case isSeq && seq.Len() == 0 && !seq.IsFlowStyle:
 		empty := ast.Seq()
 		empty.SetIsFlowStyle(true)
@@ -267,7 +245,8 @@ func setContinueOnErrors(t *testing.T, item ast.Node, value bool) {
 
 	mapping, isMapping := item.(*ast.MappingNode)
 	require.TrueT(t, isMapping, "an expectation entry is not a mapping: %s", item)
-	mapping.Values = append(mapping.Values, ast.Entry("withContinueOnErrors", boolNode(value)))
+	// Write the key after "message", where the other entries of the file write it.
+	mapping.Values = slices.Insert(mapping.Values, 1, ast.Entry("withContinueOnErrors", boolNode(value)))
 }
 
 func messageNode(m ExpectedMessage) *ast.MappingNode {
@@ -278,10 +257,8 @@ func messageNode(m ExpectedMessage) *ast.MappingNode {
 	)
 }
 
-// singleQuoted builds a single-quoted string node, the style most messages of the file use.
-//
-// It replaces [ast.Text], which quotes for a block context only: go-yaml v0.0.6 then writes a message
-// holding "{", "}" or "," plain inside a flow mapping, where those characters end the scalar.
+// singleQuoted builds a single-quoted string node, the style the messages of the file use.
+// [ast.Text] quotes a message only where its text needs it.
 func singleQuoted(value string) *ast.StringNode {
 	tk := token.MakeSingleQuote(value, "'"+strings.ReplaceAll(value, "'", "''")+"'", token.Position{})
 
