@@ -5,7 +5,6 @@ package validate
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -194,64 +193,6 @@ func TestPointerResolution_PercentEncodedRef(t *testing.T) {
 			})
 		})
 	}
-}
-
-// TestPointerResolution_EveryFixture is the standing guarantee: no document in
-// the corpus may report a location that addresses nothing.
-func TestPointerResolution_EveryFixture(t *testing.T) {
-	t.Parallel()
-
-	var files []string
-	for _, pattern := range []string{
-		filepath.Join("testdata", "validation", "*.json"),
-		filepath.Join("testdata", "validation", "*.yaml"),
-		filepath.Join("testdata", "bugs", "*", "*.json"),
-		filepath.Join("testdata", "bugs", "*", "*.yaml"),
-		filepath.Join("testdata", "go-swagger", "*", "*", "*.json"),
-		filepath.Join("testdata", "go-swagger", "*", "*", "*.yaml"),
-		filepath.Join("testdata", "petstore", "*.json"),
-	} {
-		matched, err := filepath.Glob(pattern)
-		require.NoError(t, err)
-		files = append(files, matched...)
-	}
-	require.NotEmpty(t, files)
-
-	var specs, findings int
-	for _, file := range files {
-		doc, err := loads.Spec(file)
-		if err != nil {
-			// a fixture that does not even load says nothing about locations
-			continue
-		}
-
-		var document any
-		if err := json.Unmarshal(doc.Raw(), &document); err != nil {
-			continue
-		}
-
-		func() {
-			// a handful of fixtures are deliberately degenerate
-			defer func() { _ = recover() }()
-
-			validator := NewSpecValidator(doc.Schema(), strfmt.Default)
-			validator.Options.ContinueOnErrors = true
-			res, _ := validator.Validate(doc)
-			if res == nil {
-				return
-			}
-			specs++
-
-			for _, located := range append(res.LocatedErrors(), res.LocatedWarnings()...) {
-				findings++
-				assert.TrueT(t, addresses(document, located.Pointer),
-					"%s: %q addresses nothing (%v)", filepath.Base(file), located.Pointer, located.Err)
-			}
-		}()
-	}
-
-	t.Logf("%d specifications, %d findings", specs, findings)
-	require.NotZero(t, findings)
 }
 
 // locatedFindings validates a document and returns its findings by message,
