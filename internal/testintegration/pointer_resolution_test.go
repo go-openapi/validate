@@ -26,7 +26,14 @@ var testdata = filepath.Join("..", "..", "testdata")
 //
 // Each fixture runs as its own parallel subtest, so the corpus spreads over the available CPUs
 // and the test report shows the time spent on each fixture.
+//
+// The test skips under -race: it checks the pointers of every finding, not concurrency,
+// and validating the 152 fixtures under the race detector costs about 650 s on a CI runner.
+// The integration workflow runs it without -race.
 func TestPointerResolution_EveryFixture(t *testing.T) {
+	if raceEnabled {
+		t.Skip("skipped under -race: the integration workflow runs it without the race detector")
+	}
 	t.Parallel()
 
 	var files []string

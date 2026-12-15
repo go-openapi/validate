@@ -24,8 +24,15 @@ func Test_ParallelPool(t *testing.T) {
 	fixture2 := filepath.Join(testdata, "bugs", "2866", "2866.yaml")
 	fixture3 := filepath.Join(testdata, "bugs", "43", "fixture-43.yaml")
 
+	// Under -race each validation is several times slower, and 5 rounds still run
+	// 15 validations at once.
+	rounds := 20
+	if raceEnabled {
+		rounds = 5
+	}
+
 	t.Run("should validate in parallel", func(t *testing.T) {
-		for range 20 {
+		for range rounds {
 			t.Run("validating fixture 1", func(t *testing.T) {
 				t.Parallel()
 
