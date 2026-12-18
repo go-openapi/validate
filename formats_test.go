@@ -17,7 +17,7 @@ import (
 func TestFormatValidator_EdgeCases(t *testing.T) {
 	// Apply
 	v := newFormatValidator(
-		nil, "", "", strfmt.Default, nil,
+		rootPath(), "", "", strfmt.Default, nil,
 	)
 	v.setPath(newPathSegments("a", "b", "c"))
 

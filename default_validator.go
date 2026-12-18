@@ -43,19 +43,7 @@ func (d *defaultValidator) resetVisited() {
 
 func isVisited(path pathSegments, visitedSchemas map[string]struct{}) bool {
 	_, found := visitedSchemas[path.pointer()]
-	if found {
-		return true
-	}
-
-	// search for overlapping paths: a trailing run of tokens that already
-	// appears at the end of what leads to it means we are going in circles.
-	for i := 1; i < len(path); i++ {
-		if path[:i].hasSuffix(path[i:]) {
-			return true
-		}
-	}
-
-	return false
+	return found || path.hasRepeatedSuffix()
 }
 
 // beingVisited asserts a schema is being visited.

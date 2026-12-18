@@ -4,18 +4,16 @@
 package validate
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/go-openapi/jsonpointer"
 )
 
-// pathSegments is the location of a validated value inside a document,
-// held as an ordered list of unescaped JSON pointer reference tokens.
+// pathSegments holds a validated value's location as a chain of unescaped
+// JSON pointer reference tokens. Paths share immutable parent nodes.
 //
-// Validators build a location by appending tokens as they descend into
-// properties and array items, then render it only when they report an error.
+// Validators extend a location as they descend into properties and array items.
 // Keeping the tokens apart until then makes it possible to produce a
 // valid [RFC 6901] JSON pointer: a token is escaped when it is rendered, and
 // the separator can never be confused with a token that contains one.
@@ -23,7 +21,16 @@ import (
 // The zero value is the location of the document root.
 //
 // [RFC 6901]: https://datatracker.ietf.org/doc/html/rfc6901
-type pathSegments []pathToken
+type pathSegments struct {
+	tail *pathNode
+}
+
+type pathNode struct {
+	pathToken
+
+	parent *pathNode
+	depth  int
+}
 
 // pathToken is one step of a location.
 //
@@ -59,20 +66,11 @@ func (t pathToken) readable() string {
 
 // newPathSegments builds a location from a list of unescaped tokens.
 func newPathSegments(tokens ...string) pathSegments {
-	if len(tokens) == 0 {
-		return nil
-	}
-
-	segments := make(pathSegments, len(tokens))
-	for i, token := range tokens {
-		segments[i] = pathToken{token: token}
-	}
-
-	return segments
+	return rootPath().children(tokens...)
 }
 
 // rootPath is the location of the document root.
-func rootPath() pathSegments { return nil }
+func rootPath() pathSegments { return pathSegments{} }
 
 // String implements [fmt.Stringer] with the legacy dotted notation, so that a
 // location interpolated into a message reads as it always has.
@@ -80,8 +78,7 @@ func (p pathSegments) String() string { return p.dotted() }
 
 // child returns the location of a named member of the value at p.
 //
-// The receiver is never modified: sibling children may be derived from the
-// same parent without aliasing one another.
+// Sibling paths share their parent and have independent final tokens.
 func (p pathSegments) child(token string) pathSegments {
 	return p.appendToken(pathToken{token: token})
 }
@@ -105,18 +102,20 @@ func (p pathSegments) cosmeticChild(token string) pathSegments {
 }
 
 func (p pathSegments) appendToken(token pathToken) pathSegments {
-	child := make(pathSegments, len(p)+1)
-	copy(child, p)
-	child[len(p)] = p.inherit(token)
-
-	return child
+	return pathSegments{
+		tail: &pathNode{
+			parent:    p.tail,
+			pathToken: p.inherit(token),
+			depth:     p.len() + 1,
+		},
+	}
 }
 
 // inherit passes down what a parent token says about addressability: nothing
 // below a token the document does not address is addressable either, so the
 // pointer has to stop at the same place.
 func (p pathSegments) inherit(token pathToken) pathToken {
-	if len(p) > 0 && p[len(p)-1].cosmetic {
+	if p.tail != nil && p.tail.cosmetic {
 		token.cosmetic = true
 	}
 
@@ -125,13 +124,17 @@ func (p pathSegments) inherit(token pathToken) pathToken {
 
 // children returns the location of a chain of named members below p.
 func (p pathSegments) children(tokens ...string) pathSegments {
-	child := make(pathSegments, len(p)+len(tokens))
-	copy(child, p)
+	nodes := make([]pathNode, len(tokens))
 	for i, token := range tokens {
-		child[len(p)+i] = child[:len(p)+i].inherit(pathToken{token: token})
+		nodes[i] = pathNode{
+			parent:    p.tail,
+			pathToken: p.inherit(pathToken{token: token}),
+			depth:     p.len() + 1,
+		}
+		p.tail = &nodes[i]
 	}
 
-	return child
+	return p
 }
 
 // item returns the location of the index'th element of the array at p.
@@ -140,7 +143,14 @@ func (p pathSegments) item(index int) pathSegments {
 }
 
 // isEmpty tells if p locates the document root.
-func (p pathSegments) isEmpty() bool { return len(p) == 0 }
+func (p pathSegments) isEmpty() bool { return p.tail == nil }
+
+func (p pathSegments) len() int {
+	if p.tail == nil {
+		return 0
+	}
+	return p.tail.depth
+}
 
 // last returns the trailing meaningful token, or an empty string at the
 // document root.
@@ -169,13 +179,13 @@ func (p pathSegments) beforeLast() string {
 // message would show.
 func (p pathSegments) meaningfulAt(n int) (string, bool) {
 	seen := 0
-	for _, token := range slices.Backward(p) {
-		if token.structural {
+	for node := p.tail; node != nil; node = node.parent {
+		if node.structural {
 			continue
 		}
 
 		if seen == n {
-			return token.token, true
+			return node.token, true
 		}
 
 		seen++
@@ -189,12 +199,11 @@ func (p pathSegments) meaningfulAt(n int) (string, bool) {
 // It answers "what is this value inside of", disregarding how deep into an
 // array it sits: the items of an example are still an example.
 func (p pathSegments) trimIndexes() pathSegments {
-	end := len(p)
-	for end > 0 && isIndexToken(p[end-1].token) {
-		end--
+	for p.tail != nil && isIndexToken(p.tail.token) {
+		p.tail = p.tail.parent
 	}
 
-	return p[:end]
+	return p
 }
 
 // isIndexToken tells if a token addresses an array element rather than a member.
@@ -212,20 +221,24 @@ func isIndexToken(token string) bool {
 	return true
 }
 
-// hasSuffix tells if p ends with the given sequence of tokens.
-func (p pathSegments) hasSuffix(suffix pathSegments) bool {
-	if len(suffix) > len(p) {
-		return false
-	}
-
-	offset := len(p) - len(suffix)
-	for i, token := range suffix {
-		if p[offset+i].token != token.token {
-			return false
+// hasRepeatedSuffix reports if the path ends with two consecutive copies
+// of the same run of reference tokens.
+func (p pathSegments) hasRepeatedSuffix() bool {
+	prefix := p.tail
+	for count := 1; count <= p.len()/2; count++ {
+		prefix = prefix.parent
+		left, right := prefix, p.tail
+		remaining := count
+		for remaining > 0 && left.token == right.token {
+			left, right = left.parent, right.parent
+			remaining--
+		}
+		if remaining == 0 {
+			return true
 		}
 	}
 
-	return true
+	return false
 }
 
 // dotted renders the location in the legacy dot-separated notation, e.g.
@@ -236,33 +249,44 @@ func (p pathSegments) hasSuffix(suffix pathSegments) bool {
 // name of a validation error, and API consumers of go-swagger servers see it.
 // Use [pathSegments.pointer] whenever the location needs to be unambiguous.
 func (p pathSegments) dotted() string {
-	readable := make([]string, 0, len(p))
-	for _, token := range p {
-		if token.structural {
+	readable := make([]string, p.len())
+	start := len(readable)
+	for n := p.tail; n != nil; n = n.parent {
+		if n.structural {
 			continue
 		}
-
-		readable = append(readable, token.readable())
+		start--
+		readable[start] = n.readable()
 	}
 
-	return strings.Join(readable, ".")
+	return strings.Join(readable[start:], ".")
 }
 
 // pointer renders the location as an RFC 6901 JSON pointer, e.g.
 // "/definitions/Pet/friends/0/name". The document root renders as "".
 func (p pathSegments) pointer() string {
-	if len(p) == 0 {
-		return ""
+	// Cosmetic tokens always form a suffix.
+	// Size the buffer for the addressable part of the path only.
+	for p.tail != nil && p.tail.cosmetic {
+		p.tail = p.tail.parent
+	}
+
+	// Note: if we need further performance here, we can optimize this.
+	tokens := make([]string, p.len())
+
+	// Store escaped tokens in document order and count the separators.
+	size := len(tokens)
+	for n := p.tail; n != nil; n = n.parent {
+		escaped := jsonpointer.Escape(n.token)
+		tokens[n.depth-1] = escaped
+		size += len(escaped)
 	}
 
 	var w strings.Builder
-	for _, token := range p {
-		if token.cosmetic {
-			continue
-		}
-
+	w.Grow(size)
+	for _, token := range tokens {
 		w.WriteByte('/')
-		w.WriteString(jsonpointer.Escape(token.token))
+		w.WriteString(token)
 	}
 
 	return w.String()
