@@ -38,8 +38,9 @@ type SchemaValidator struct {
 //
 // When no pre-parsed *[spec.Schema] structure is provided, it uses a JSON schema as default. See example.
 func AgainstSchema(schema *spec.Schema, data any, formats strfmt.Registry, options ...Option) error {
+	// only the errors are returned: do not collect the schemata meant for the post package
 	res := NewSchemaValidator(schema, nil, "", formats,
-		append(options, WithRecycleValidators(true), withRecycleResults(true))...,
+		append(options, WithRecycleValidators(true), withRecycleResults(true), WithSkipSchemataResult(true))...,
 	).Validate(data)
 	defer func() {
 		redeemResult(res)
