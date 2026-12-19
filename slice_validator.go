@@ -84,7 +84,7 @@ func (s *schemaSliceValidator) Validate(data any) *Result {
 			// the index has to reach the constructor: the sub-validators that
 			// report the error are built there, and setting the path afterwards
 			// would leave them located on the array rather than on the item.
-			validator := newSchemaValidator(s.Items.Schema, s.Root, s.Path.item(i), s.KnownFormats, s.Options)
+			validator := newSchemaValidatorAt(s.Items.Schema, s.Root, s.Path, indexToken(i, ""), s.KnownFormats, s.Options)
 			value := val.Index(i)
 			result.mergeForSlice(val, i, validator.Validate(value.Interface()))
 		}
@@ -98,7 +98,7 @@ func (s *schemaSliceValidator) Validate(data any) *Result {
 				break
 			}
 
-			validator := newSchemaValidator(&s.Items.Schemas[i], s.Root, s.Path.item(i), s.KnownFormats, s.Options)
+			validator := newSchemaValidatorAt(&s.Items.Schemas[i], s.Root, s.Path, indexToken(i, ""), s.KnownFormats, s.Options)
 			result.mergeForSlice(val, i, validator.Validate(val.Index(i).Interface()))
 		}
 	}
@@ -108,7 +108,7 @@ func (s *schemaSliceValidator) Validate(data any) *Result {
 		}
 		if s.AdditionalItems.Schema != nil {
 			for i := itemsSize; i < size-itemsSize+1; i++ {
-				validator := newSchemaValidator(s.AdditionalItems.Schema, s.Root, s.Path.item(i), s.KnownFormats, s.Options)
+				validator := newSchemaValidatorAt(s.AdditionalItems.Schema, s.Root, s.Path, indexToken(i, ""), s.KnownFormats, s.Options)
 				result.mergeForSlice(val, i, validator.Validate(val.Index(i).Interface()))
 			}
 		}

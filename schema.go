@@ -26,6 +26,10 @@ type SchemaValidator struct {
 	// children may be derived from it unambiguously.
 	path pathSegments
 
+	// node is the last step of path, for a validator built by newSchemaValidatorAt.
+	// The paths of nested validators point to it: none of them may be used once this validator is redeemed.
+	node pathNode
+
 	in           string
 	Schema       *spec.Schema
 	validators   [8]valueValidator
@@ -103,6 +107,24 @@ func newSchemaValidator(schema *spec.Schema, rootSchema any, root pathSegments, 
 	return newSchemaValidatorWithBudget(schema, rootSchema, root, formats, opts, nil)
 }
 
+// newSchemaValidatorAt builds a validator for the value found one step below parent.
+//
+// The validator stores that step itself, which saves allocating a path node.
+func newSchemaValidatorAt(
+	schema *spec.Schema, rootSchema any, parent pathSegments, step pathToken, formats strfmt.Registry, opts *SchemaValidatorOptions,
+) *SchemaValidator {
+	if schema == nil {
+		return nil
+	}
+
+	rootSchema, opts = prepareSchema(schema, rootSchema, opts)
+	s := allocSchemaValidator(opts)
+	s.node = pathNode{pathToken: parent.inherit(step), parent: parent.tail}
+	s.init(schema, rootSchema, pathSegments{tail: &s.node}, formats, opts, nil)
+
+	return s
+}
+
 // newSchemaValidatorWithBudget builds a schema validator, drawing the validators built for
 // allOf, anyOf, oneOf and not from budget. A nil budget starts a new one if needed.
 func newSchemaValidatorWithBudget(
@@ -113,6 +135,17 @@ func newSchemaValidatorWithBudget(
 		return nil
 	}
 
+	rootSchema, opts = prepareSchema(schema, rootSchema, opts)
+	s := allocSchemaValidator(opts)
+	s.init(schema, rootSchema, root, formats, opts, budget)
+
+	return s
+}
+
+// prepareSchema expands the $ref of schema in place, and returns the defaults for a nil root schema and nil options.
+//
+// Panics if the schema can't be expanded.
+func prepareSchema(schema *spec.Schema, rootSchema any, opts *SchemaValidatorOptions) (any, *SchemaValidatorOptions) {
 	if rootSchema == nil {
 		rootSchema = schema
 	}
@@ -129,32 +162,15 @@ func newSchemaValidatorWithBudget(
 		}
 	}
 
-	var s *SchemaValidator
+	return rootSchema, opts
+}
+
+func allocSchemaValidator(opts *SchemaValidatorOptions) *SchemaValidator {
 	if opts.recycleValidators {
-		s = validatorPools.schemaValidators.Borrow()
-	} else {
-		s = new(SchemaValidator)
+		return validatorPools.schemaValidators.Borrow()
 	}
 
-	s.path = root
-	s.in = "body"
-	s.Schema = schema
-	s.Root = rootSchema
-	s.Options = opts
-	s.KnownFormats = formats
-
-	s.validators = [8]valueValidator{
-		s.typeValidator(),
-		s.schemaPropsValidator(budget),
-		s.stringValidator(),
-		s.formatValidator(),
-		s.numberValidator(),
-		s.sliceValidator(),
-		s.commonValidator(),
-		s.objectValidator(),
-	}
-
-	return s
+	return new(SchemaValidator)
 }
 
 // SetPath sets the path for this schema validator.
@@ -292,6 +308,30 @@ func (s *SchemaValidator) Validate(data any) *Result {
 	return result
 }
 
+// init sets the fields of s and builds its validators. A nil budget starts a new one if needed.
+func (s *SchemaValidator) init(
+	schema *spec.Schema, rootSchema any, path pathSegments, formats strfmt.Registry, opts *SchemaValidatorOptions,
+	budget *compositionBudget,
+) {
+	s.path = path
+	s.in = "body"
+	s.Schema = schema
+	s.Root = rootSchema
+	s.Options = opts
+	s.KnownFormats = formats
+
+	s.validators = [8]valueValidator{
+		s.typeValidator(),
+		s.schemaPropsValidator(budget),
+		s.stringValidator(),
+		s.formatValidator(),
+		s.numberValidator(),
+		s.sliceValidator(),
+		s.commonValidator(),
+		s.objectValidator(),
+	}
+}
+
 func (s *SchemaValidator) typeValidator() valueValidator {
 	return newTypeValidator(
 		s.path,
@@ -398,6 +438,9 @@ func (s *SchemaValidator) setPath(path pathSegments) {
 }
 
 func (s *SchemaValidator) redeem() {
+	// a pooled validator must not keep the validators of its parents in memory
+	s.path = rootPath()
+	s.node = pathNode{}
 	validatorPools.schemaValidators.Redeem(s)
 }
 
