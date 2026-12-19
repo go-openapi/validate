@@ -733,19 +733,25 @@ func (s *basicSliceValidator) Validate(data any) *Result {
 
 	size := int64(val.Len())
 	if s.MinItems != nil {
-		if err := MinItems(s.Path.dotted(), s.In, size, *s.MinItems); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return MinItems(path, s.In, size, *s.MinItems)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}
 
 	if s.MaxItems != nil {
-		if err := MaxItems(s.Path.dotted(), s.In, size, *s.MaxItems); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return MaxItems(path, s.In, size, *s.MaxItems)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}
 
 	if s.UniqueItems {
-		if err := UniqueItems(s.Path.dotted(), s.In, data); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return UniqueItems(path, s.In, data)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}
@@ -876,21 +882,25 @@ func (n *numberValidator) Validate(val any) *Result {
 	data := valueHelp.asFloat64(val)
 
 	// Is the provided value within the range of the specified numeric type and format?
-	res.addErrorsAt(n.Path, IsValueValidAgainstRange(val, n.Type, n.Format, "Checked", n.Path.dotted()))
+	res.addErrorsAt(n.Path, n.checkRange(val, "Checked"))
 
 	if n.MultipleOf != nil {
 		resMultiple = validatorPools.results.Borrow()
 
 		// Is the constraint specifier within the range of the specific numeric type and format?
-		resMultiple.addErrorsAt(n.Path, IsValueValidAgainstRange(*n.MultipleOf, n.Type, n.Format, "MultipleOf", n.Path.dotted()))
+		resMultiple.addErrorsAt(n.Path, n.checkRange(*n.MultipleOf, "MultipleOf"))
 		if resMultiple.IsValid() {
 			// Constraint validated with compatible types
-			if err := MultipleOfNativeType(n.Path.dotted(), n.In, val, *n.MultipleOf); err != nil {
+			if err := checkAt(n.Path, func(path string) *errors.Validation {
+				return MultipleOfNativeType(path, n.In, val, *n.MultipleOf)
+			}); err != nil {
 				resMultiple.Merge(errorHelp.sErrAt(n.Path, err, n.Options.recycleResult))
 			}
 		} else {
 			// Constraint nevertheless validated, converted as general number
-			if err := MultipleOf(n.Path.dotted(), n.In, data, *n.MultipleOf); err != nil {
+			if err := checkAt(n.Path, func(path string) *errors.Validation {
+				return MultipleOf(path, n.In, data, *n.MultipleOf)
+			}); err != nil {
 				resMultiple.Merge(errorHelp.sErrAt(n.Path, err, n.Options.recycleResult))
 			}
 		}
@@ -900,15 +910,19 @@ func (n *numberValidator) Validate(val any) *Result {
 		resMaximum = validatorPools.results.Borrow()
 
 		// Is the constraint specifier within the range of the specific numeric type and format?
-		resMaximum.addErrorsAt(n.Path, IsValueValidAgainstRange(*n.Maximum, n.Type, n.Format, "Maximum boundary", n.Path.dotted()))
+		resMaximum.addErrorsAt(n.Path, n.checkRange(*n.Maximum, "Maximum boundary"))
 		if resMaximum.IsValid() {
 			// Constraint validated with compatible types
-			if err := MaximumNativeType(n.Path.dotted(), n.In, val, *n.Maximum, n.ExclusiveMaximum); err != nil {
+			if err := checkAt(n.Path, func(path string) *errors.Validation {
+				return MaximumNativeType(path, n.In, val, *n.Maximum, n.ExclusiveMaximum)
+			}); err != nil {
 				resMaximum.Merge(errorHelp.sErrAt(n.Path, err, n.Options.recycleResult))
 			}
 		} else {
 			// Constraint nevertheless validated, converted as general number
-			if err := Maximum(n.Path.dotted(), n.In, data, *n.Maximum, n.ExclusiveMaximum); err != nil {
+			if err := checkAt(n.Path, func(path string) *errors.Validation {
+				return Maximum(path, n.In, data, *n.Maximum, n.ExclusiveMaximum)
+			}); err != nil {
 				resMaximum.Merge(errorHelp.sErrAt(n.Path, err, n.Options.recycleResult))
 			}
 		}
@@ -918,15 +932,19 @@ func (n *numberValidator) Validate(val any) *Result {
 		resMinimum = validatorPools.results.Borrow()
 
 		// Is the constraint specifier within the range of the specific numeric type and format?
-		resMinimum.addErrorsAt(n.Path, IsValueValidAgainstRange(*n.Minimum, n.Type, n.Format, "Minimum boundary", n.Path.dotted()))
+		resMinimum.addErrorsAt(n.Path, n.checkRange(*n.Minimum, "Minimum boundary"))
 		if resMinimum.IsValid() {
 			// Constraint validated with compatible types
-			if err := MinimumNativeType(n.Path.dotted(), n.In, val, *n.Minimum, n.ExclusiveMinimum); err != nil {
+			if err := checkAt(n.Path, func(path string) *errors.Validation {
+				return MinimumNativeType(path, n.In, val, *n.Minimum, n.ExclusiveMinimum)
+			}); err != nil {
 				resMinimum.Merge(errorHelp.sErrAt(n.Path, err, n.Options.recycleResult))
 			}
 		} else {
 			// Constraint nevertheless validated, converted as general number
-			if err := Minimum(n.Path.dotted(), n.In, data, *n.Minimum, n.ExclusiveMinimum); err != nil {
+			if err := checkAt(n.Path, func(path string) *errors.Validation {
+				return Minimum(path, n.In, data, *n.Minimum, n.ExclusiveMinimum)
+			}); err != nil {
 				resMinimum.Merge(errorHelp.sErrAt(n.Path, err, n.Options.recycleResult))
 			}
 		}
@@ -935,6 +953,17 @@ func (n *numberValidator) Validate(val any) *Result {
 	res.Inc()
 
 	return res
+}
+
+// checkRange checks that val fits the type and format of n.
+//
+// The path is rendered only when there is an error to report.
+func (n *numberValidator) checkRange(val any, prefix string) error {
+	if IsValueValidAgainstRange(val, n.Type, n.Format, prefix, "") == nil {
+		return nil
+	}
+
+	return IsValueValidAgainstRange(val, n.Type, n.Format, prefix, n.Path.dotted())
 }
 
 func (n *numberValidator) setPath(path pathSegments) {
@@ -1008,25 +1037,33 @@ func (s *stringValidator) Validate(val any) *Result {
 	}
 
 	if s.Required && !s.AllowEmptyValue && (s.Default == nil || s.Default == "") {
-		if err := RequiredString(s.Path.dotted(), s.In, data); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return RequiredString(path, s.In, data)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}
 
 	if s.MaxLength != nil {
-		if err := MaxLength(s.Path.dotted(), s.In, data, *s.MaxLength); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return MaxLength(path, s.In, data, *s.MaxLength)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}
 
 	if s.MinLength != nil {
-		if err := MinLength(s.Path.dotted(), s.In, data, *s.MinLength); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return MinLength(path, s.In, data, *s.MinLength)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}
 
 	if s.Pattern != "" {
-		if err := Pattern(s.Path.dotted(), s.In, data, s.Pattern); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return Pattern(path, s.In, data, s.Pattern)
+		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}
 	}

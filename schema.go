@@ -78,7 +78,12 @@ func NewSchemaValidator(schema *spec.Schema, rootSchema any, root string, format
 		opts.ownSchemata = true
 	}
 
-	return newSchemaValidator(schema, rootSchema, rootPathFromString(root), formats, opts)
+	s := newSchemaValidator(schema, rootSchema, rootPathFromString(root), formats, opts)
+	if s != nil {
+		s.Path = root
+	}
+
+	return s
 }
 
 // rootPathFromString interprets the root path of the exported constructors.
@@ -132,7 +137,6 @@ func newSchemaValidatorWithBudget(
 	}
 
 	s.path = root
-	s.Path = root.dotted()
 	s.in = "body"
 	s.Schema = schema
 	s.Root = rootSchema
@@ -238,7 +242,7 @@ func (s *SchemaValidator) Validate(data any) *Result {
 		if s.Schema.Type.Contains(integerType) { // avoid lossy conversion
 			in, erri := num.Int64()
 			if erri != nil {
-				result.addErrorsAt(s.path, invalidTypeConversionMsg(s.Path, erri))
+				result.addErrorsAt(s.path, invalidTypeConversionMsg(s.path.dotted(), erri))
 				result.Inc()
 
 				return result
@@ -247,7 +251,7 @@ func (s *SchemaValidator) Validate(data any) *Result {
 		} else {
 			nf, errf := num.Float64()
 			if errf != nil {
-				result.addErrorsAt(s.path, invalidTypeConversionMsg(s.Path, errf))
+				result.addErrorsAt(s.path, invalidTypeConversionMsg(s.path.dotted(), errf))
 				result.Inc()
 
 				return result

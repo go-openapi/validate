@@ -6,6 +6,7 @@ package validate
 import (
 	"reflect"
 
+	"github.com/go-openapi/errors"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 )
@@ -114,17 +115,23 @@ func (s *schemaSliceValidator) Validate(data any) *Result {
 	}
 
 	if s.MinItems != nil {
-		if err := MinItems(s.Path.dotted(), s.In, int64(size), *s.MinItems); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return MinItems(path, s.In, int64(size), *s.MinItems)
+		}); err != nil {
 			result.addErrorsAt(s.Path, err)
 		}
 	}
 	if s.MaxItems != nil {
-		if err := MaxItems(s.Path.dotted(), s.In, int64(size), *s.MaxItems); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return MaxItems(path, s.In, int64(size), *s.MaxItems)
+		}); err != nil {
 			result.addErrorsAt(s.Path, err)
 		}
 	}
 	if s.UniqueItems {
-		if err := UniqueItems(s.Path.dotted(), s.In, val.Interface()); err != nil {
+		if err := checkAt(s.Path, func(path string) *errors.Validation {
+			return UniqueItems(path, s.In, val.Interface())
+		}); err != nil {
 			result.addErrorsAt(s.Path, err)
 		}
 	}

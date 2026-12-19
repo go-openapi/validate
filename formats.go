@@ -6,6 +6,7 @@ package validate
 import (
 	"reflect"
 
+	"github.com/go-openapi/errors"
 	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 )
@@ -77,7 +78,9 @@ func (f *formatValidator) Validate(val any) *Result {
 		return result
 	}
 
-	if err := FormatOf(f.Path.dotted(), f.In, f.Format, str, f.KnownFormats); err != nil {
+	if err := checkAt(f.Path, func(path string) *errors.Validation {
+		return FormatOf(path, f.In, f.Format, str, f.KnownFormats)
+	}); err != nil {
 		result.addErrorsAt(f.Path, err)
 	}
 
