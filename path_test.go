@@ -202,13 +202,3 @@ func TestPathSegmentsInspection(t *testing.T) {
 		assert.Equal(t, "Pet", path.beforeLast())
 	})
 }
-
-func TestPathSegmentsHasRepeatedSuffix(t *testing.T) {
-	t.Parallel()
-
-	assert.False(t, rootPath().hasRepeatedSuffix())
-	assert.False(t, newPathSegments("abc", "bc").hasRepeatedSuffix())
-	assert.False(t, newPathSegments("Pet", "friends", "Pet").hasRepeatedSuffix())
-	assert.True(t, newPathSegments("definitions", "Pet", "Pet").hasRepeatedSuffix())
-	assert.True(t, newPathSegments("definitions", "Pet", "friends", "Pet").childAs("friends", "buddies").hasRepeatedSuffix())
-}

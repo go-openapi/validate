@@ -221,26 +221,6 @@ func isIndexToken(token string) bool {
 	return true
 }
 
-// hasRepeatedSuffix reports if the path ends with two consecutive copies
-// of the same run of reference tokens.
-func (p pathSegments) hasRepeatedSuffix() bool {
-	prefix := p.tail
-	for count := 1; count <= p.len()/2; count++ {
-		prefix = prefix.parent
-		left, right := prefix, p.tail
-		remaining := count
-		for remaining > 0 && left.token == right.token {
-			left, right = left.parent, right.parent
-			remaining--
-		}
-		if remaining == 0 {
-			return true
-		}
-	}
-
-	return false
-}
-
 // dotted renders the location in the legacy dot-separated notation, e.g.
 // "definitions.Pet.friends.0.name".
 //

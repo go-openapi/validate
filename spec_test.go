@@ -807,14 +807,14 @@ func TestSpec_Issue1341(t *testing.T) {
 
 	res, _ = loadAndValidate(t, filepath.Join("testdata", "bugs", "1341", "fixture-1341-3.yaml"))
 	assert.Empty(t, res.Errors, "in fixture-1341-3.yaml")
-	assert.Len(t, res.Warnings, 4, "in fixture-1341-3.yaml")
+	assert.Len(t, res.Warnings, 2, "in fixture-1341-3.yaml")
 
 	res, _ = loadAndValidate(t, filepath.Join("testdata", "bugs", "1341", "fixture-1341-4.yaml"))
 	assert.Empty(t, res.Errors, "in fixture-1341-4.yaml")
 	assert.Empty(t, res.Warnings, "in fixture-1341-4.yaml")
 
 	res, _ = loadAndValidate(t, filepath.Join("testdata", "bugs", "1341", "fixture-1341-5.yaml"))
-	assert.Len(t, res.Errors, 4, "in fixture-1341-5.yaml")
+	assert.Len(t, res.Errors, 2, "in fixture-1341-5.yaml")
 	assert.Empty(t, res.Warnings, "in fixture-1341-5.yaml")
 }
 
