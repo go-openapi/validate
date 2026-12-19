@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -29,18 +30,18 @@ type pathNode struct {
 	pathToken
 
 	parent *pathNode
-	depth  int
 }
 
-// pathToken is one step of a location.
+// pathToken is one step of a location: the name of a member, or the index of an array element.
 //
-// A token addresses a member the way the document does, which is not always
-// the way a reader recognizes it: an operation addresses its parameters by
-// index, while a message is far more useful naming them. When the two differ,
-// display carries the readable form and only the message uses it.
+// An array element may also have a name. An operation addresses its parameters by index,
+// but a message is more useful when it names them: the pointer uses the index, the message uses the name.
 type pathToken struct {
-	token   string
-	display string
+	name string
+
+	// position is the index of an array element plus one, or 0 for a member.
+	// It is converted to a string only when the path is rendered.
+	position int32
 
 	// structural marks a token a document needs to address the value, but
 	// that messages have never shown: a "properties" between a schema and one
@@ -55,13 +56,38 @@ type pathToken struct {
 	cosmetic bool
 }
 
-// readable renders a token the way a message should spell it.
-func (t pathToken) readable() string {
-	if t.display != "" {
-		return t.display
+// indexToken returns the token of the index'th element of an array, which messages spell as name.
+//
+// Messages spell the index when name is empty.
+func indexToken(index int, name string) pathToken {
+	if index >= math.MaxInt32 {
+		return pathToken{name: strconv.Itoa(index)}
 	}
 
-	return t.token
+	return pathToken{name: name, position: int32(index) + 1} //nolint:gosec // the bound is checked above
+}
+
+// token returns the unescaped JSON pointer reference token.
+func (t pathToken) token() string {
+	if t.position == 0 {
+		return t.name
+	}
+
+	return strconv.Itoa(int(t.position) - 1)
+}
+
+// readable renders a token the way a message should spell it.
+func (t pathToken) readable() string {
+	if t.name != "" {
+		return t.name
+	}
+
+	return t.token()
+}
+
+// isIndex returns true if a token addresses an array element, or a member with a number for a name.
+func (t pathToken) isIndex() bool {
+	return t.position > 0 || isIndexToken(t.name)
 }
 
 // newPathSegments builds a location from a list of unescaped tokens.
@@ -80,35 +106,29 @@ func (p pathSegments) String() string { return p.dotted() }
 //
 // Sibling paths share their parent and have independent final tokens.
 func (p pathSegments) child(token string) pathSegments {
-	return p.appendToken(pathToken{token: token})
+	return p.appendToken(pathToken{name: token})
 }
 
-// childAs returns the location of a member the document addresses as token,
-// which messages should spell as display instead.
-func (p pathSegments) childAs(token, display string) pathSegments {
-	return p.appendToken(pathToken{token: token, display: display})
+// itemAs returns the location of the index'th element of the array at p,
+// which messages should spell as name instead.
+func (p pathSegments) itemAs(index int, name string) pathSegments {
+	return p.appendToken(indexToken(index, name))
 }
 
 // structuralChild returns the location of a member a document addresses but
 // messages do not name.
 func (p pathSegments) structuralChild(token string) pathSegments {
-	return p.appendToken(pathToken{token: token, structural: true})
+	return p.appendToken(pathToken{name: token, structural: true})
 }
 
 // cosmeticChild returns a location that messages spell as a member named token,
 // while the pointer stays on p.
 func (p pathSegments) cosmeticChild(token string) pathSegments {
-	return p.appendToken(pathToken{token: token, cosmetic: true})
+	return p.appendToken(pathToken{name: token, cosmetic: true})
 }
 
 func (p pathSegments) appendToken(token pathToken) pathSegments {
-	return pathSegments{
-		tail: &pathNode{
-			parent:    p.tail,
-			pathToken: p.inherit(token),
-			depth:     p.len() + 1,
-		},
-	}
+	return pathSegments{tail: &pathNode{pathToken: p.inherit(token), parent: p.tail}}
 }
 
 // inherit passes down what a parent token says about addressability: nothing
@@ -128,8 +148,7 @@ func (p pathSegments) children(tokens ...string) pathSegments {
 	for i, token := range tokens {
 		nodes[i] = pathNode{
 			parent:    p.tail,
-			pathToken: p.inherit(pathToken{token: token}),
-			depth:     p.len() + 1,
+			pathToken: p.inherit(pathToken{name: token}),
 		}
 		p.tail = &nodes[i]
 	}
@@ -139,17 +158,20 @@ func (p pathSegments) children(tokens ...string) pathSegments {
 
 // item returns the location of the index'th element of the array at p.
 func (p pathSegments) item(index int) pathSegments {
-	return p.child(strconv.Itoa(index))
+	return p.appendToken(indexToken(index, ""))
 }
 
 // isEmpty tells if p locates the document root.
 func (p pathSegments) isEmpty() bool { return p.tail == nil }
 
+// len counts the tokens of p. It walks the whole path.
 func (p pathSegments) len() int {
-	if p.tail == nil {
-		return 0
+	count := 0
+	for n := p.tail; n != nil; n = n.parent {
+		count++
 	}
-	return p.tail.depth
+
+	return count
 }
 
 // last returns the trailing meaningful token, or an empty string at the
@@ -185,7 +207,7 @@ func (p pathSegments) meaningfulAt(n int) (string, bool) {
 		}
 
 		if seen == n {
-			return node.token, true
+			return node.token(), true
 		}
 
 		seen++
@@ -199,7 +221,7 @@ func (p pathSegments) meaningfulAt(n int) (string, bool) {
 // It answers "what is this value inside of", disregarding how deep into an
 // array it sits: the items of an example are still an example.
 func (p pathSegments) trimIndexes() pathSegments {
-	for p.tail != nil && isIndexToken(p.tail.token) {
+	for p.tail != nil && p.tail.isIndex() {
 		p.tail = p.tail.parent
 	}
 
@@ -256,9 +278,11 @@ func (p pathSegments) pointer() string {
 
 	// Store escaped tokens in document order and count the separators.
 	size := len(tokens)
+	last := len(tokens) - 1
 	for n := p.tail; n != nil; n = n.parent {
-		escaped := jsonpointer.Escape(n.token)
-		tokens[n.depth-1] = escaped
+		escaped := jsonpointer.Escape(n.token())
+		tokens[last] = escaped
+		last--
 		size += len(escaped)
 	}
 

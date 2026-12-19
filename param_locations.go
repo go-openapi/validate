@@ -4,8 +4,6 @@
 package validate
 
 import (
-	"strconv"
-
 	"github.com/go-openapi/spec"
 )
 
@@ -82,7 +80,7 @@ func (l paramLocations) collect(sp *spec.Swagger, key paramKey, at pathSegments,
 
 		key.name = name
 		key.in = in
-		l[key] = at.child(swaggerParameters).childAs(strconv.Itoa(i), name)
+		l[key] = at.child(swaggerParameters).itemAs(i, name)
 	}
 }
 
