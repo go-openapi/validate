@@ -428,3 +428,15 @@ func (r *responseHelper) responseMsgVariants(
 	}
 	return responseName, responseCodeAsStr
 }
+
+// checkAt runs a check on the value located at the given path, and returns its error, if any.
+//
+// Most checks succeed, and rendering a path allocates. The check runs with an empty path first,
+// then again with the rendered path if it fails.
+func checkAt(at pathSegments, check func(path string) *errors.Validation) *errors.Validation {
+	if check("") == nil {
+		return nil
+	}
+
+	return check(at.dotted())
+}

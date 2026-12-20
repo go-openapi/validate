@@ -4,10 +4,12 @@
 package validate
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"testing"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -31,4 +33,36 @@ func Benchmark_KubernetesSpec(b *testing.B) {
 			}
 		}
 	})
+}
+
+// Benchmark_AgainstSchemaArray validates a large array of small objects, with no $ref to expand.
+func Benchmark_AgainstSchemaArray(b *testing.B) {
+	const size = 10000
+
+	schema := new(spec.Schema)
+	require.NoError(b, json.Unmarshal([]byte(`{
+		"type": "array",
+		"minItems": 1,
+		"items": {
+			"type": "object",
+			"properties": {
+				"id": {"type": "integer", "minimum": 0},
+				"name": {"type": "string", "minLength": 1},
+				"tags": {"type": "array", "items": {"type": "string"}}
+			}
+		}
+	}`), schema))
+
+	data := make([]any, size)
+	for i := range data {
+		data[i] = map[string]any{"id": float64(i), "name": "x", "tags": []any{"a", "b", "c"}}
+	}
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		if err := AgainstSchema(schema, data, strfmt.Default); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

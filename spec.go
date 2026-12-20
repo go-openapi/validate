@@ -778,6 +778,7 @@ func (s *SpecValidator) validateParameters() *Result {
 	// - path param must be required
 	res := validatorPools.results.Borrow()
 	rexGarbledPathSegment := mustCompileRegexp(`.*[{}\s]+.*`)
+	var paramSchema *spec.Schema // shared by all operations: the first validator built on it expands it
 	operations := s.expandedAnalyzer().Operations()
 	for _, method := range sortedKeys(operations) {
 		pi := operations[method]
@@ -819,20 +820,13 @@ func (s *SpecValidator) validateParameters() *Result {
 			// NOTE: should be done after param expansion
 			res.Merge(s.checkUniqueParams(path, method, op))
 
-			// pick the root schema from the swagger specification which describes a parameter
-			origSchema, ok := s.schema.Definitions["parameter"]
-			if !ok {
-				panic("unexpected swagger schema: missing #/definitions/parameter")
-			}
-			// clone it once to avoid expanding a global schema (e.g. swagger spec)
-			paramSchema, err := deepCloneSchema(origSchema)
-			if err != nil {
-				panic(fmt.Errorf("can't clone schema: %w", err))
+			if paramSchema == nil {
+				paramSchema = s.cloneParameterSchema()
 			}
 
 			for _, pr := range paramHelp.safeExpandedParamsFor(path, method, op.ID, res, s) {
 				// An expanded parameter must validate the Parameter schema (an unexpanded $ref always passes high-level schema validation)
-				schv := newSchemaValidator(&paramSchema, s.schema, s.parameterPath(path, method, pr.In, pr.Name), s.KnownFormats, s.schemaOptions)
+				schv := newSchemaValidator(paramSchema, s.schema, s.parameterPath(path, method, pr.In, pr.Name), s.KnownFormats, s.schemaOptions)
 				var obj any
 				if err := jsonutils.FromDynamicJSON(pr, &obj); err != nil {
 					res.addErrorsAt(s.parameterPath(path, method, pr.In, pr.Name), err)
@@ -1033,6 +1027,23 @@ func (s *SpecValidator) expandedAnalyzer() *analysis.Spec {
 		return s.expanded.Analyzer
 	}
 	return s.analyzer
+}
+
+// cloneParameterSchema returns a copy of the schema which describes a parameter in the swagger specification.
+//
+// Validators expand the schema they are given in place. The copy keeps s.schema unchanged.
+func (s *SpecValidator) cloneParameterSchema() *spec.Schema {
+	origSchema, ok := s.schema.Definitions["parameter"]
+	if !ok {
+		panic("unexpected swagger schema: missing #/definitions/parameter")
+	}
+
+	paramSchema, err := deepCloneSchema(origSchema)
+	if err != nil {
+		panic(fmt.Errorf("can't clone schema: %w", err))
+	}
+
+	return &paramSchema
 }
 
 // deepCloneSchema returns a copy of src that shares nothing with it.

@@ -4,6 +4,8 @@
 package validate
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -91,7 +93,7 @@ func TestPathSegmentsDeepPointer(t *testing.T) {
 	want := strings.Repeat("/properties/a~0~1b", 32)
 	assert.EqualT(t, want, path.pointer())
 
-	path = path.childAs("0", "first").child("").cosmeticChild("missing").child("ignored")
+	path = path.itemAs(0, "first").child("").cosmeticChild("missing").child("ignored")
 	assert.EqualT(t, want+"/0/", path.pointer())
 }
 
@@ -100,7 +102,7 @@ func TestPathSegmentsDisplayDiffersFromPointer(t *testing.T) {
 
 	// a document addresses an array member by index, while a message reads
 	// far better naming it
-	path := newPathSegments("paths", "/pets", "get", "parameters").childAs("1", "tags")
+	path := newPathSegments("paths", "/pets", "get", "parameters").itemAs(1, "tags")
 
 	assert.EqualT(t, "/paths/~1pets/get/parameters/1", path.pointer())
 	assert.EqualT(t, "paths./pets.get.parameters.tags", path.dotted())
@@ -201,4 +203,21 @@ func TestPathSegmentsInspection(t *testing.T) {
 		assert.Equal(t, "properties", path.last())
 		assert.Equal(t, "Pet", path.beforeLast())
 	})
+}
+
+func TestPathSegmentsItem(t *testing.T) {
+	t.Parallel()
+
+	at := newPathSegments("tags")
+
+	assert.EqualT(t, "/tags/0", at.item(0).pointer())
+	assert.EqualT(t, "tags.0", at.item(0).dotted())
+	assert.EqualT(t, "/tags/1234/name", at.item(1234).child("name").pointer())
+	assert.EqualT(t, "1234", at.item(1234).last())
+
+	// an index which does not fit the compact form is kept as a name
+	for _, index := range []int{math.MaxInt32 - 1, math.MaxInt32} {
+		assert.EqualT(t, "/tags/"+strconv.Itoa(index), at.item(index).pointer())
+		assert.EqualT(t, "tags", at.item(index).trimIndexes().last())
+	}
 }
