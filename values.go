@@ -103,16 +103,11 @@ func UniqueItems(path, in string, data any) *errors.Validation {
 	if val.Kind() != reflect.Slice {
 		return nil
 	}
-	unique := make([]any, 0, val.Len())
-	for i := range val.Len() {
-		v := val.Index(i).Interface()
-		for _, u := range unique {
-			if reflect.DeepEqual(v, u) {
-				return errors.DuplicateItems(path, in)
-			}
-		}
-		unique = append(unique, v)
+
+	if hasDuplicateItems(val) {
+		return errors.DuplicateItems(path, in)
 	}
+
 	return nil
 }
 
