@@ -7,12 +7,18 @@ import (
 	"hash/maphash"
 	"math"
 	"reflect"
+	"slices"
 )
 
 // smallUniqueSet is the number of items up to which comparing every pair of items costs less than a map or a hash.
 //
 // Measured on strings and small objects: pairwise wins at 5 items, loses at 6.
 const smallUniqueSet = 5
+
+// smallScalarSet is the number of scalars up to which comparing every pair with == costs less than a map.
+//
+// Measured: pairwise wins up to about 24 UUIDs, 32 short strings, 44 pointers to strings and over 64 integers.
+const smallScalarSet = 16
 
 // hasDuplicateItems returns true if two items of a slice are deeply equal, as [reflect.DeepEqual] defines it.
 //
@@ -172,6 +178,83 @@ func pointerKeyOf[V comparable](slice reflect.Value, read func(reflect.Value) V)
 
 		return pointerKey[V]{value: read(pointer.Elem())}
 	}
+}
+
+// hasDuplicateScalar checks a slice of scalars with ==.
+func hasDuplicateScalar[T comparable](items []T) bool {
+	if len(items) <= smallScalarSet {
+		for i, item := range items {
+			if slices.Contains(items[:i], item) {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	seen := make(map[T]struct{}, len(items))
+	for _, item := range items {
+		if _, found := seen[item]; found {
+			return true
+		}
+		seen[item] = struct{}{}
+	}
+
+	return false
+}
+
+// scalarPointerKey identifies the value behind a pointer to a scalar.
+//
+// It follows the same rules as [pointerKey]: nan holds a pointer to a NaN, so that it equals itself and nothing else.
+type scalarPointerKey[T comparable] struct {
+	value T
+	nan   *T
+	null  bool
+}
+
+func keyOfScalarPointer[T comparable](pointer *T) scalarPointerKey[T] {
+	if pointer == nil {
+		return scalarPointerKey[T]{null: true}
+	}
+
+	value := *pointer
+	if isNaN(value) {
+		return scalarPointerKey[T]{nan: pointer}
+	}
+
+	return scalarPointerKey[T]{value: value}
+}
+
+// isNaN returns true for a NaN, the only scalar that differs from itself.
+func isNaN[T comparable](value T) bool {
+	return value != value //nolint:gocritic // only a NaN differs from itself
+}
+
+// hasDuplicateScalarPointer checks a slice of pointers to scalars.
+func hasDuplicateScalarPointer[T comparable](items []*T) bool {
+	if len(items) <= smallScalarSet {
+		for i, item := range items {
+			key := keyOfScalarPointer(item)
+			for _, previous := range items[:i] {
+				if key == keyOfScalarPointer(previous) {
+					return true
+				}
+			}
+		}
+
+		return false
+	}
+
+	seen := make(map[scalarPointerKey[T]]struct{}, len(items))
+	for _, item := range items {
+		key := keyOfScalarPointer(item)
+		if _, found := seen[key]; found {
+			return true
+		}
+		seen[key] = struct{}{}
+	}
+
+	return false
 }
 
 // isBasic returns true for nil and for values of a basic kind: booleans, numbers and strings.
