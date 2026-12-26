@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding/json"
 	"reflect"
 
 	"github.com/go-openapi/errors"
@@ -1031,7 +1032,7 @@ func (s *stringValidator) Validate(val any) *Result {
 		}()
 	}
 
-	data, ok := val.(string)
+	data, ok := stringValue(val)
 	if !ok {
 		return errorHelp.sErrAt(s.Path, errors.InvalidType(s.Path.dotted(), s.In, stringType, val), s.Options.recycleResult)
 	}
@@ -1068,6 +1069,26 @@ func (s *stringValidator) Validate(val any) *Result {
 		}
 	}
 	return nil
+}
+
+// stringValue returns the string held by val, which may be a Go type based on string, e.g. [strfmt.UUID],
+// or a pointer to it.
+//
+// A [json.Number] is based on string too, but it holds a number.
+func stringValue(val any) (string, bool) {
+	if str, ok := val.(string); ok {
+		return str, true
+	}
+
+	v := reflect.ValueOf(val)
+	for v.Kind() == reflect.Pointer {
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.String || v.Type() == reflect.TypeFor[json.Number]() {
+		return "", false
+	}
+
+	return v.String(), true
 }
 
 func (s *stringValidator) setPath(path pathSegments) {
