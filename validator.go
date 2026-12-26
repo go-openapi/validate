@@ -81,7 +81,7 @@ func (i *itemsValidator) Validate(index int, data any) *Result {
 	path := i.path.item(index)
 
 	for idx, validator := range i.validators {
-		if !validator.Applies(i.root, kind) {
+		if !validator.Applies(i.items, kind) {
 			if i.Options.recycleValidators {
 				// Validate won't be called, so relinquish this validator
 				if redeemableChildren, ok := validator.(interface{ redeemChildren() }); ok {
@@ -242,7 +242,7 @@ func newBasicCommonValidator(path pathSegments, in string, def any, enum []any, 
 
 func (b *basicCommonValidator) Applies(source any, _ reflect.Kind) bool {
 	switch source.(type) {
-	case *spec.Parameter, *spec.Schema, *spec.Header:
+	case *spec.Parameter, *spec.Schema, *spec.Items, *spec.Header:
 		return true
 	default:
 		return false

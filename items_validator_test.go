@@ -250,3 +250,33 @@ func TestArrayItemsValidation(t *testing.T) {
 	require.NotEmpty(t, err.Errors)
 	require.EqualError(t, minLengthErrorItems(path+".0", parent.In, strItems, data[0]), err.Errors[0].Error())
 }
+
+func TestFormatItemsValidation(t *testing.T) {
+	const date, valid, invalid = "date", "2026-12-26", "nope"
+
+	dates := spec.NewItems().Typed(stringType, date)
+	nested := spec.NewItems().CollectionOf(dates, "csv")
+
+	for _, recycle := range []bool{false, true} {
+		opts := func() *SchemaValidatorOptions { return &SchemaValidatorOptions{recycleValidators: recycle} }
+
+		t.Run(fmt.Sprintf("with recycling: %t", recycle), func(t *testing.T) {
+			param := spec.QueryParam("days").CollectionOf(dates, "csv")
+			assert.Empty(t, newParamValidator(param, strfmt.Default, opts()).Validate([]any{valid, valid}).Errors)
+
+			res := newParamValidator(param, strfmt.Default, opts()).Validate([]any{valid, invalid})
+			require.Len(t, res.Errors, 1)
+			assert.StringContainsT(t, res.Errors[0].Error(), "days.1 in query must be of type date")
+
+			header := spec.ResponseHeader().CollectionOf(nested, "csv")
+			assert.Empty(t, newHeaderValidator("X-Days", header, strfmt.Default, opts()).Validate([]any{[]any{valid}}).Errors)
+			assert.Len(t, newHeaderValidator("X-Days", header, strfmt.Default, opts()).Validate([]any{[]any{valid, invalid}}).Errors, 1)
+		})
+	}
+
+	t.Run("the format of the parent does not apply to its items", func(t *testing.T) {
+		param := spec.QueryParam("names").CollectionOf(spec.NewItems().Typed(stringType, ""), "csv")
+		param.Format = date
+		assert.Empty(t, NewParamValidator(param, strfmt.Default).Validate([]any{"abc"}).Errors)
+	})
+}
