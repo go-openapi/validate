@@ -8,6 +8,7 @@ import (
 	"math"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
@@ -238,4 +239,65 @@ func TestSchemaValidator_TypeArray_Issue83(t *testing.T) {
 
 	// swagger behavior
 	require.Error(t, AgainstSchema(schema, input, strfmt.Default, SwaggerSchema(true)))
+}
+
+func TestSchemaValidator_StructValues(t *testing.T) {
+	const day, moment = "2026-12-26", "2026-12-26T10:00:00.000Z"
+
+	date := strfmt.Date(time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC))
+	dateTime := strfmt.DateTime(time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC))
+	type event struct {
+		On strfmt.Date `json:"on"`
+	}
+	type badEvent struct {
+		On string `json:"on"`
+	}
+	var noDate *strfmt.Date
+
+	const eventSchema = `{"type":"object","required":["on"],"properties":{"on":{"type":"string","format":"date"}}}`
+
+	for _, tc := range []struct {
+		title, schema string
+		data          any
+		wantErr       string
+	}{
+		{"date", `{"type":"string","format":"date"}`, date, ""},
+		{"pointer to a date", `{"type":"string","format":"date"}`, &date, ""},
+		{"date-time", `{"type":"string","format":"date-time"}`, dateTime, ""},
+		{"time.Time", `{"type":"string","format":"date-time"}`, time.Time(dateTime), ""},
+		{"date without a schema type", `{"format":"date"}`, date, ""},
+		{"date for a date-time", `{"type":"string","format":"date-time"}`, date, "must be of type date-time"},
+		{"date for an object", `{"type":"object"}`, date, "must be of type object"},
+		{"date for an integer", `{"type":"integer"}`, date, "must be of type integer"},
+		{"date in enum", `{"type":"string","format":"date","enum":["` + day + `"]}`, date, ""},
+		{"date-time in enum", `{"type":"string","format":"date-time","enum":["` + moment + `"]}`, dateTime, ""},
+		{"date not in enum", `{"type":"string","format":"date","enum":["2020-01-01"]}`, date, "should be one of"},
+		{"pattern", `{"type":"string","format":"date","pattern":"^2020"}`, date, "should match"},
+		{"dates in an array", `{"type":"array","items":{"type":"string","format":"date"}}`, []strfmt.Date{date, date}, ""},
+		{"dates in a map", `{"type":"object","additionalProperties":{"type":"string","format":"date"}}`, map[string]any{"a": date}, ""},
+		{"other formats based on a struct", `{"type":"string","format":"ulid"}`, strfmt.NewULIDZero(), ""},
+
+		{"struct", eventSchema, event{On: date}, ""},
+		{"struct with a bad property", eventSchema, badEvent{On: "nope"}, "on in body must be of type date"},
+		{"struct for a string", `{"type":"string"}`, event{On: date}, "must be of type string"},
+
+		{"nil pointer", `{"type":"string","format":"date"}`, noDate, "must be of type string"},
+		{"nil pointer with nullable", `{"type":"string","format":"date","nullable":true}`, noDate, ""},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			var schema spec.Schema
+			require.NoError(t, json.Unmarshal([]byte(tc.schema), &schema))
+
+			for _, recycle := range []bool{false, true} {
+				err := AgainstSchema(&schema, tc.data, strfmt.Default, WithRecycleValidators(recycle))
+				if tc.wantErr == "" {
+					require.NoError(t, err)
+
+					continue
+				}
+				require.Error(t, err)
+				assert.StringContainsT(t, err.Error(), tc.wantErr)
+			}
+		})
+	}
 }
