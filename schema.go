@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding"
 	"encoding/json"
 	"reflect"
 
@@ -215,16 +216,7 @@ func (s *SchemaValidator) Validate(data any) *Result {
 	}
 
 	if data == nil {
-		// early exit with minimal validation
-		result.Merge(s.validators[0].Validate(data)) // type validator
-		result.Merge(s.validators[6].Validate(data)) // common validator
-
-		if s.Options.recycleValidators {
-			s.validators[0] = nil
-			s.validators[6] = nil
-		}
-
-		return result
+		return s.validateNull(result)
 	}
 
 	tpe := reflect.TypeOf(data)
@@ -235,11 +227,10 @@ func (s *SchemaValidator) Validate(data any) *Result {
 	}
 	d := data
 
-	if kind == reflect.Struct {
-		// NOTE: since reflect retrieves the true nature of types
-		// this means that all strfmt types passed here (e.g. strfmt.Datetime, etc..)
-		// are converted here to strings, and structs are systematically converted
-		// to map[string]interface{}.
+	if kind == reflect.Struct || (kind == reflect.Array && isMarshaler(data)) {
+		// A struct is validated as the JSON value it writes: a string for strfmt.DateTime or strfmt.Date,
+		// a map[string]any for a struct without a custom marshaler.
+		// So is an array with a custom marshaler, such as the UUID type of package uuid.
 		var dd any
 		if err := jsonutils.FromDynamicJSON(data, &dd); err != nil {
 			result.addErrorsAt(s.path, err)
@@ -248,7 +239,12 @@ func (s *SchemaValidator) Validate(data any) *Result {
 			return result
 		}
 
+		if dd == nil {
+			return s.validateNull(result)
+		}
+
 		d = dd
+		kind = reflect.TypeOf(d).Kind()
 	}
 
 	// Proposal for enhancement: this part should be handed over to type validator
@@ -304,6 +300,31 @@ func (s *SchemaValidator) Validate(data any) *Result {
 		result.Inc()
 	}
 	result.Inc()
+
+	return result
+}
+
+// isMarshaler returns true if data has its own method to write JSON or text.
+func isMarshaler(data any) bool {
+	switch data.(type) {
+	case json.Marshaler, encoding.TextMarshaler:
+		return true
+	default:
+		return false
+	}
+}
+
+// validateNull runs the only validators that apply to a null value.
+func (s *SchemaValidator) validateNull(result *Result) *Result {
+	const typeIndex, commonIndex = 0, 6
+
+	for _, idx := range []int{typeIndex, commonIndex} {
+		v := s.validators[idx]
+		if s.Options.recycleValidators {
+			s.validators[idx] = nil // Validate redeems it: redeemChildren must not redeem it again
+		}
+		result.Merge(v.Validate(nil))
+	}
 
 	return result
 }
