@@ -3,18 +3,18 @@ module github.com/go-openapi/validate
 require (
 	github.com/go-openapi/analysis v1.0.5
 	github.com/go-openapi/errors v0.22.9
-	github.com/go-openapi/go-yaml v0.0.7
+	github.com/go-openapi/go-yaml v0.0.8
 	github.com/go-openapi/jsonpointer v1.0.4
 	github.com/go-openapi/loads v0.27.0
 	github.com/go-openapi/spec v1.0.4
-	github.com/go-openapi/strfmt v0.28.1
+	github.com/go-openapi/strfmt v0.28.2
 	github.com/go-openapi/swag/conv v0.31.0
 	github.com/go-openapi/swag/fileutils v0.31.0
 	github.com/go-openapi/swag/jsonutils v0.31.0
 	github.com/go-openapi/swag/loading v0.31.0
 	github.com/go-openapi/swag/pools v0.31.0
 	github.com/go-openapi/swag/stringutils v0.31.0
-	github.com/go-openapi/testify/v2 v2.9.0
+	github.com/go-openapi/testify/v2 v2.9.1
 )
 
 require (
