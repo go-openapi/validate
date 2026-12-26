@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"math"
 	"reflect"
@@ -283,6 +284,49 @@ func TestSchemaValidator_StructValues(t *testing.T) {
 
 		{"nil pointer", `{"type":"string","format":"date"}`, noDate, "must be of type string"},
 		{"nil pointer with nullable", `{"type":"string","format":"date","nullable":true}`, noDate, ""},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			var schema spec.Schema
+			require.NoError(t, json.Unmarshal([]byte(tc.schema), &schema))
+
+			for _, recycle := range []bool{false, true} {
+				err := AgainstSchema(&schema, tc.data, strfmt.Default, WithRecycleValidators(recycle))
+				if tc.wantErr == "" {
+					require.NoError(t, err)
+
+					continue
+				}
+				require.Error(t, err)
+				assert.StringContainsT(t, err.Error(), tc.wantErr)
+			}
+		})
+	}
+}
+
+// arrayID is an array that writes its own text, like the UUID type of package uuid (go1.27).
+type arrayID [2]byte
+
+func (a arrayID) MarshalText() ([]byte, error) { return hex.AppendEncode(nil, a[:]), nil }
+
+func TestSchemaValidator_ArrayValues(t *testing.T) {
+	id := arrayID{0xab, 0xcd}
+	objectID := strfmt.NewObjectId("507f1f77bcf86cd799439011")
+	var noID *arrayID
+
+	for _, tc := range []struct {
+		title, schema string
+		data          any
+		wantErr       string
+	}{
+		{"text", `{"type":"string","pattern":"^abcd$"}`, id, ""},
+		{"pointer", `{"type":"string","pattern":"^abcd$"}`, &id, ""},
+		{"bad text", `{"type":"string","pattern":"^1234$"}`, id, "should match"},
+		{"bad format", `{"type":"string","format":"uuid"}`, id, "must be of type uuid"},
+		{"in a slice", `{"type":"array","items":{"type":"string","maxLength":4}}`, []arrayID{id, id}, ""},
+		{"nil pointer", `{"type":"string"}`, noID, "must be of type string"},
+		{"ObjectId", `{"type":"string","format":"bsonobjectid"}`, objectID, ""},
+		{"ObjectId for another format", `{"type":"string","format":"uuid"}`, objectID, "must be of type uuid"},
+		{"array without a marshaler", `{"type":"string"}`, [2]byte{1, 2}, "must be of type string"},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			var schema spec.Schema

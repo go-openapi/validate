@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding"
 	"encoding/json"
 	"reflect"
 
@@ -226,9 +227,10 @@ func (s *SchemaValidator) Validate(data any) *Result {
 	}
 	d := data
 
-	if kind == reflect.Struct {
+	if kind == reflect.Struct || (kind == reflect.Array && isMarshaler(data)) {
 		// A struct is validated as the JSON value it writes: a string for strfmt.DateTime or strfmt.Date,
 		// a map[string]any for a struct without a custom marshaler.
+		// So is an array with a custom marshaler, such as the UUID type of package uuid.
 		var dd any
 		if err := jsonutils.FromDynamicJSON(data, &dd); err != nil {
 			result.addErrorsAt(s.path, err)
@@ -300,6 +302,16 @@ func (s *SchemaValidator) Validate(data any) *Result {
 	result.Inc()
 
 	return result
+}
+
+// isMarshaler returns true if data has its own method to write JSON or text.
+func isMarshaler(data any) bool {
+	switch data.(type) {
+	case json.Marshaler, encoding.TextMarshaler:
+		return true
+	default:
+		return false
+	}
 }
 
 // validateNull runs the only validators that apply to a null value.
