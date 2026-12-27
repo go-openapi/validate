@@ -1,7 +1,7 @@
 module github.com/go-openapi/validate
 
 require (
-	github.com/go-openapi/analysis v1.0.5
+	github.com/go-openapi/analysis v1.1.0
 	github.com/go-openapi/errors v0.22.9
 	github.com/go-openapi/go-yaml v0.0.8
 	github.com/go-openapi/jsonpointer v1.0.4
