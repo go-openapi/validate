@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding/json"
 	"math"
 	"reflect"
 	"testing"
@@ -287,3 +288,54 @@ func TestBasicSliceValidator_HasDuplicates(t *testing.T) {
 	assert.True(t, s.hasDuplicates(reflect.ValueOf(dt), len(dt)))
 }
 */
+
+func TestStringBasedTypes(t *testing.T) {
+	const valid, invalid = "01890a5d-ac96-774b-bcce-b302099a8057", "nope"
+	uuidPtr := func(value string) *strfmt.UUID { return new(strfmt.UUID(value)) }
+
+	uuid := spec.QueryParam("id").Typed(stringType, "uuid")
+	uuids := spec.QueryParam("id").CollectionOf(spec.NewItems().Typed(stringType, "uuid"), "csv")
+	header := spec.ResponseHeader().Typed(stringType, "uuid")
+	schema := new(spec.Schema).Typed(stringType, "uuid")
+	short := spec.QueryParam("id").Typed(stringType, "email").WithMaxLength(5)
+	letters := spec.QueryParam("id").Typed(stringType, "password").WithPattern("^[a-z]+$")
+	enum := spec.QueryParam("id").Typed(stringType, "hostname").WithEnum("a.com", "b.com")
+
+	for _, tc := range []struct {
+		title     string
+		validator EntityValidator
+		data      any
+		wantErr   string
+	}{
+		{"parameter", NewParamValidator(uuid, strfmt.Default), strfmt.UUID(valid), ""},
+		{"parameter with a bad format", NewParamValidator(uuid, strfmt.Default), strfmt.UUID(invalid), "id in query must be of type uuid"},
+		{"items", NewParamValidator(uuids, strfmt.Default), []strfmt.UUID{valid}, ""},
+		{"items with a bad format", NewParamValidator(uuids, strfmt.Default), []strfmt.UUID{valid, invalid}, "id.1 in query must be of type uuid"},
+		{"header", NewHeaderValidator("X-Id", header, strfmt.Default), strfmt.UUID(valid), ""},
+		{"header with a bad format", NewHeaderValidator("X-Id", header, strfmt.Default), strfmt.UUID(invalid), "must be of type uuid"},
+		{"schema", NewSchemaValidator(schema, nil, "id", strfmt.Default), strfmt.UUID(valid), ""},
+		{"schema with a bad format", NewSchemaValidator(schema, nil, "id", strfmt.Default), strfmt.UUID(invalid), "must be of type uuid"},
+		{"schema with a pointer", NewSchemaValidator(schema, nil, "id", strfmt.Default), uuidPtr(valid), ""},
+		{"schema with a pointer and a bad format", NewSchemaValidator(schema, nil, "id", strfmt.Default), uuidPtr(invalid), "must be of type uuid"},
+		{"max length", NewParamValidator(short, strfmt.Default), strfmt.Email("someone@example.com"), "at most 5 chars long"},
+		{"pattern", NewParamValidator(letters, strfmt.Default), strfmt.Password("123"), "should match"},
+		{"enum", NewParamValidator(enum, strfmt.Default), strfmt.Hostname("b.com"), ""},
+		{"not in enum", NewParamValidator(enum, strfmt.Default), strfmt.Hostname("c.com"), "should be one of"},
+		{"json.Number is not a string", NewParamValidator(uuid, strfmt.Default), json.Number("12"), "must be of type string"},
+		{"json.Number is not a string in a schema", NewSchemaValidator(schema, nil, "id", strfmt.Default), json.Number("12"), "must be of type string"},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			res := tc.validator.Validate(tc.data)
+			if tc.wantErr == "" {
+				if res != nil {
+					assert.Empty(t, res.Errors)
+				}
+
+				return
+			}
+			require.NotNil(t, res)
+			require.NotEmpty(t, res.Errors)
+			assert.StringContainsT(t, res.Errors[0].Error(), tc.wantErr)
+		})
+	}
+}

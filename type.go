@@ -46,11 +46,12 @@ func newTypeValidator(path pathSegments, in string, typ spec.StringOrArray, null
 }
 
 func (t *typeValidator) Applies(source any, _ reflect.Kind) bool {
-	// typeValidator applies to Schema, Parameter and Header objects
+	// typeValidator applies to Schema, Parameter, Header and Items objects
 	switch source.(type) {
 	case *spec.Schema:
 	case *spec.Parameter:
 	case *spec.Header:
+	case *spec.Items:
 	default:
 		return false
 	}

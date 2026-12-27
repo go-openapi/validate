@@ -73,7 +73,7 @@ func (f *formatValidator) Validate(val any) *Result {
 		result = new(Result)
 	}
 
-	str, ok := val.(string)
+	str, ok := stringValue(val)
 	if !ok {
 		return result
 	}

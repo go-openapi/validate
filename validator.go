@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding/json"
 	"reflect"
 
 	"github.com/go-openapi/errors"
@@ -81,7 +82,7 @@ func (i *itemsValidator) Validate(index int, data any) *Result {
 	path := i.path.item(index)
 
 	for idx, validator := range i.validators {
-		if !validator.Applies(i.root, kind) {
+		if !validator.Applies(i.items, kind) {
 			if i.Options.recycleValidators {
 				// Validate won't be called, so relinquish this validator
 				if redeemableChildren, ok := validator.(interface{ redeemChildren() }); ok {
@@ -242,7 +243,7 @@ func newBasicCommonValidator(path pathSegments, in string, def any, enum []any, 
 
 func (b *basicCommonValidator) Applies(source any, _ reflect.Kind) bool {
 	switch source.(type) {
-	case *spec.Parameter, *spec.Schema, *spec.Header:
+	case *spec.Parameter, *spec.Schema, *spec.Items, *spec.Header:
 		return true
 	default:
 		return false
@@ -1031,7 +1032,7 @@ func (s *stringValidator) Validate(val any) *Result {
 		}()
 	}
 
-	data, ok := val.(string)
+	data, ok := stringValue(val)
 	if !ok {
 		return errorHelp.sErrAt(s.Path, errors.InvalidType(s.Path.dotted(), s.In, stringType, val), s.Options.recycleResult)
 	}
@@ -1068,6 +1069,26 @@ func (s *stringValidator) Validate(val any) *Result {
 		}
 	}
 	return nil
+}
+
+// stringValue returns the string held by val, which may be a Go type based on string, e.g. [strfmt.UUID],
+// or a pointer to it.
+//
+// A [json.Number] is based on string too, but it holds a number.
+func stringValue(val any) (string, bool) {
+	if str, ok := val.(string); ok {
+		return str, true
+	}
+
+	v := reflect.ValueOf(val)
+	for v.Kind() == reflect.Pointer {
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.String || v.Type() == reflect.TypeFor[json.Number]() {
+		return "", false
+	}
+
+	return v.String(), true
 }
 
 func (s *stringValidator) setPath(path pathSegments) {
