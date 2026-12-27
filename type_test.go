@@ -135,6 +135,26 @@ func TestType_schemaInfoForType(t *testing.T) {
 			expectedJSONType:      stringType,
 			expectedSwaggerFormat: "rgbcolor",
 		},
+		{
+			value:                 strfmt.Binary("abc"),
+			expectedJSONType:      stringType,
+			expectedSwaggerFormat: "binary",
+		},
+		{
+			value:                 strfmt.UUID7("01890a5d-ac96-774b-bcce-b302099a8057"),
+			expectedJSONType:      stringType,
+			expectedSwaggerFormat: "uuid7",
+		},
+		{
+			value:                 strfmt.ULID{},
+			expectedJSONType:      stringType,
+			expectedSwaggerFormat: "ulid",
+		},
+		{
+			value:                 strfmt.DurationISO8601(time.Second),
+			expectedJSONType:      stringType,
+			expectedSwaggerFormat: "duration-iso8601",
+		},
 		// Numerical values
 		{
 			value:                 true,
@@ -256,7 +276,7 @@ func TestType_schemaInfoForType(t *testing.T) {
 	}
 
 	v := newTypeValidator(
-		rootPath(), "", nil, false, "", nil,
+		rootPath(), "", nil, false, "", strfmt.Default, nil,
 	)
 
 	t.Run("should not apply", func(t *testing.T) {

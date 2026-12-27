@@ -45,18 +45,39 @@ func (f *formatValidator) Applies(source any, kind reflect.Kind) bool {
 		return false
 	}
 
+	var (
+		types  spec.StringOrArray
+		format string
+	)
 	switch source := source.(type) {
 	case *spec.Items:
-		return kind == reflect.String && f.KnownFormats.ContainsName(source.Format)
+		types, format = simpleType(source.Type), source.Format
 	case *spec.Parameter:
-		return kind == reflect.String && f.KnownFormats.ContainsName(source.Format)
+		types, format = simpleType(source.Type), source.Format
 	case *spec.Schema:
-		return kind == reflect.String && f.KnownFormats.ContainsName(source.Format)
+		types, format = source.Type, source.Format
 	case *spec.Header:
-		return kind == reflect.String && f.KnownFormats.ContainsName(source.Format)
+		types, format = simpleType(source.Type), source.Format
 	default:
 		return false
 	}
+
+	switch {
+	case kind == reflect.String:
+		return knowsStringFormat(f.KnownFormats, format)
+	case isNumberKind(kind):
+		return knowsNumberFormat(f.KnownFormats, types, format)
+	default:
+		return false
+	}
+}
+
+func simpleType(typ string) spec.StringOrArray {
+	if typ == "" {
+		return nil
+	}
+
+	return spec.StringOrArray{typ}
 }
 
 func (f *formatValidator) Validate(val any) *Result {
@@ -74,6 +95,9 @@ func (f *formatValidator) Validate(val any) *Result {
 	}
 
 	str, ok := stringValue(val)
+	if !ok {
+		str, ok = numberText(val)
+	}
 	if !ok {
 		return result
 	}

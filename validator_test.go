@@ -78,7 +78,7 @@ func TestNumberValidator_EdgeCases(t *testing.T) {
 		// Allows for more accurate behavior regarding integers
 		"integer",
 		"int32",
-		nil,
+		nil, nil,
 	)
 
 	// numberValidator applies to: Parameter,Schema,Items,Header

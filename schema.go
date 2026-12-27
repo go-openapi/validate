@@ -226,6 +226,7 @@ func (s *SchemaValidator) Validate(data any) *Result {
 		kind = tpe.Kind()
 	}
 	d := data
+	var number json.Number // the digits of the number, when d may have lost some
 
 	if kind == reflect.Struct || (kind == reflect.Array && isMarshaler(data)) {
 		// A struct is validated as the JSON value it writes: a string for strfmt.DateTime or strfmt.Date,
@@ -245,22 +246,34 @@ func (s *SchemaValidator) Validate(data any) *Result {
 
 		d = dd
 		kind = reflect.TypeOf(d).Kind()
+		if isNumberKind(kind) {
+			if text, ok := numberText(data); ok {
+				number = json.Number(text)
+			}
+		}
 	}
 
 	// Proposal for enhancement: this part should be handed over to type validator
 	// Handle special case of json.Number data (number marshalled as string)
 	isnumber := s.Schema != nil && (s.Schema.Type.Contains(numberType) || s.Schema.Type.Contains(integerType))
 	if num, ok := data.(json.Number); ok && isnumber {
-		if s.Schema.Type.Contains(integerType) { // avoid lossy conversion
+		number = num
+		isInteger := s.Schema.Type.Contains(integerType)
+		if isInteger { // avoid lossy conversion
 			in, erri := num.Int64()
-			if erri != nil {
+			switch {
+			case erri == nil:
+				d = in
+			case knowsNumberFormat(s.KnownFormats, s.Schema.Type, s.Schema.Format):
+				isInteger = false // this format may support larger integers
+			default:
 				result.addErrorsAt(s.path, invalidTypeConversionMsg(s.path.dotted(), erri))
 				result.Inc()
 
 				return result
 			}
-			d = in
-		} else {
+		}
+		if !isInteger {
 			nf, errf := num.Float64()
 			if errf != nil {
 				result.addErrorsAt(s.path, invalidTypeConversionMsg(s.path.dotted(), errf))
@@ -296,13 +309,20 @@ func (s *SchemaValidator) Validate(data any) *Result {
 			// redeemChildren must not redeem it again
 			s.validators[idx] = nil
 		}
-		result.Merge(v.Validate(d))
+		if idx == formatValidatorIndex && number != "" {
+			result.Merge(v.Validate(number))
+		} else {
+			result.Merge(v.Validate(d))
+		}
 		result.Inc()
 	}
 	result.Inc()
 
 	return result
 }
+
+// formatValidatorIndex locates the format validator in the validators of a [SchemaValidator].
+const formatValidatorIndex = 3
 
 // isMarshaler returns true if data has its own method to write JSON or text.
 func isMarshaler(data any) bool {
@@ -360,6 +380,7 @@ func (s *SchemaValidator) typeValidator() valueValidator {
 		s.Schema.Type,
 		s.Schema.Nullable,
 		s.Schema.Format,
+		s.KnownFormats,
 		s.Options,
 	)
 }
@@ -401,6 +422,7 @@ func (s *SchemaValidator) numberValidator() valueValidator {
 		s.Schema.ExclusiveMinimum,
 		"",
 		"",
+		s.KnownFormats,
 		s.Options,
 	)
 }

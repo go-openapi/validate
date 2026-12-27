@@ -17,6 +17,7 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 * [Security](#security)
 * [Unused components](#unused-components)
 * [Names](#names)
+* [Formats](#formats)
 * [Swagger 2.0 MUST and SHOULD rules](#swagger-20-must-and-should-rules)
 * [What is not checked](#what-is-not-checked)
 * [Known issues](#known-issues)
@@ -34,7 +35,7 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 3. **Semantic checks.** Paths, parameters, operation ids, `items`, security requirements, discriminators,
    `collectionFormat`, `required` properties and `allOf` ancestry.
 4. **Default values**, then **examples.**
-5. **Warnings only:** unused components, dubious `$ref` locations, dubious names.
+5. **Warnings only:** unused components, dubious `$ref` locations, dubious names, unknown formats.
 
 `SpecValidator.Options.ContinueOnErrors` decides whether a stage runs after an earlier one found errors.
 It defaults to `false`: validation stops after stage 1, after stage 2, or after stage 3, as soon as errors exist.
@@ -213,6 +214,23 @@ Defaults and examples in unused top-level parameters and responses are not check
 The check covers tag names, security definition keys, `apiKey` names, top-level parameter and response keys,
 parameter names, header names, paths, operation ids, definition keys, discriminators and property names.
 Code generators print these names into comments and string literals, where a line break ends a `//` comment.
+
+## Formats
+
+| Message constant | Level | Fires when | Example message |
+|---|---|---|---|
+| `UnknownFormatWarning` | warning | a `format` is not known for the declared `type` | `format "dateTime" in definitions.Pet.properties.born is not known for type "string": values are not checked against it` |
+
+Swagger 2.0 accepts any `format`, so an unknown one never makes a spec invalid.
+The check covers parameters, headers, their `items`, and every schema.
+
+A format applies to one type. String formats come from the registry passed to the validator, usually `strfmt.Default`.
+`int32`, `int64`, `float`, `double` and their variants are always known for `integer` and `number`.
+`strfmt.Default` also knows `bigint` for `integer`, and `bigfloat` for `number`.
+Call `AddNumber` on a `strfmt.ExtendedRegistry` to add other number formats: defaults and examples are then checked against them.
+
+`go-openapi/spec` decodes numbers as `float64`, so a number format receives `1.1` for a default written `1.10`,
+and an integer above 2^53 may have lost digits.
 
 ## Swagger 2.0 MUST and SHOULD rules
 

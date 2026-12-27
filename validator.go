@@ -124,6 +124,7 @@ func (i *itemsValidator) typeValidator() valueValidator {
 		spec.StringOrArray([]string{i.items.Type}),
 		i.items.Nullable,
 		i.items.Format,
+		i.KnownFormats,
 		i.Options,
 	)
 }
@@ -165,6 +166,7 @@ func (i *itemsValidator) numberValidator() valueValidator {
 		i.items.ExclusiveMinimum,
 		i.items.Type,
 		i.items.Format,
+		i.KnownFormats,
 		i.Options,
 	)
 }
@@ -328,6 +330,7 @@ func newHeaderValidator(name string, header *spec.Header, formats strfmt.Registr
 			spec.StringOrArray([]string{header.Type}),
 			header.Nullable,
 			header.Format,
+			p.KnownFormats,
 			p.Options,
 		),
 		p.stringValidator(),
@@ -432,6 +435,7 @@ func (p *HeaderValidator) numberValidator() valueValidator {
 		p.header.ExclusiveMinimum,
 		p.header.Type,
 		p.header.Format,
+		p.KnownFormats,
 		p.Options,
 	)
 }
@@ -519,6 +523,7 @@ func newParamValidator(param *spec.Parameter, formats strfmt.Registry, opts *Sch
 			spec.StringOrArray([]string{param.Type}),
 			param.Nullable,
 			param.Format,
+			p.KnownFormats,
 			p.Options,
 		),
 		p.stringValidator(),
@@ -624,6 +629,7 @@ func (p *ParamValidator) numberValidator() valueValidator {
 		p.param.ExclusiveMinimum,
 		p.param.Type,
 		p.param.Format,
+		p.KnownFormats,
 		p.Options,
 	)
 }
@@ -795,15 +801,16 @@ type numberValidator struct {
 	Minimum          *float64
 	ExclusiveMinimum bool
 	// Allows for more accurate behavior regarding integers
-	Type    string
-	Format  string
-	Options *SchemaValidatorOptions
+	Type         string
+	Format       string
+	KnownFormats strfmt.Registry
+	Options      *SchemaValidatorOptions
 }
 
 func newNumberValidator(
 	path pathSegments, in string, def any,
 	multipleOf, maximum *float64, exclusiveMaximum bool, minimum *float64, exclusiveMinimum bool,
-	typ, format string,
+	typ, format string, formats strfmt.Registry,
 	opts *SchemaValidatorOptions,
 ) *numberValidator {
 	if opts == nil {
@@ -827,6 +834,7 @@ func newNumberValidator(
 	n.ExclusiveMinimum = exclusiveMinimum
 	n.Type = typ
 	n.Format = format
+	n.KnownFormats = formats
 	n.Options = opts
 
 	return n
@@ -835,9 +843,7 @@ func newNumberValidator(
 func (n *numberValidator) Applies(source any, kind reflect.Kind) bool {
 	switch source.(type) {
 	case *spec.Parameter, *spec.Schema, *spec.Items, *spec.Header:
-		isInt := kind >= reflect.Int && kind <= reflect.Uint64
-		isFloat := kind == reflect.Float32 || kind == reflect.Float64
-		return isInt || isFloat
+		return isNumberKind(kind)
 	default:
 		return false
 	}
@@ -959,7 +965,13 @@ func (n *numberValidator) Validate(val any) *Result {
 // checkRange checks that val fits the type and format of n.
 //
 // The path is rendered only when there is an error to report.
+//
+// A number format of the registry checks its own range.
 func (n *numberValidator) checkRange(val any, prefix string) error {
+	if knowsNumberFormat(n.KnownFormats, simpleType(n.Type), n.Format) {
+		return nil
+	}
+
 	if IsValueValidAgainstRange(val, n.Type, n.Format, prefix, "") == nil {
 		return nil
 	}

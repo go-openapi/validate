@@ -220,6 +220,9 @@ const (
 	// may indicate an unsafe or adversarial spec.
 	DubiousMultipleHostsWarning = "$ref values point to %d distinct remote hosts (%s): a spec referencing multiple hosts may be unsafe"
 
+	// UnknownFormatWarning flags a format that applies to no value of the declared type: values are not checked against it.
+	UnknownFormatWarning = "format %q in %s is not known for type %q: values are not checked against it"
+
 	// DubiousNameWarning flags a name declared by the spec that contains a line break (\n or \r).
 	// No name in Swagger 2.0 needs one. Code generators print names into comments and string
 	// literals of the generated source, where a line break ends a // comment and turns the rest of
@@ -489,6 +492,10 @@ func dubiousAbsoluteRefMsg(ref string) errors.Error {
 
 func dubiousMultipleHostsMsg(count int, hosts string) errors.Error {
 	return errors.New(errors.CompositeErrorCode, DubiousMultipleHostsWarning, count, hosts)
+}
+
+func unknownFormatMsg(format, in, typ string) errors.Error {
+	return errors.New(errors.CompositeErrorCode, UnknownFormatWarning, format, in, typ)
 }
 
 func dubiousNameMsg(kind, name string) errors.Error {
