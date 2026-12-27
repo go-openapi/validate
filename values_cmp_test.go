@@ -5,6 +5,7 @@ package validate
 
 import (
 	"math/big"
+	"strings"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/assert"
@@ -33,4 +34,16 @@ func TestCmp(t *testing.T) {
 
 	assert.EqualError(t, MaximumCmp("n", "query", number("11"), number("10"), false), "n in query should be less than or equal to 10")
 	assert.EqualError(t, MinimumCmp("n", "query", number("9"), number("10"), true), "n in query should be greater than 10")
+}
+
+// tens checks its last digit.
+type tens string
+
+func (n tens) IsMultipleOf(tens) bool { return strings.HasSuffix(string(n), "0") }
+
+func TestIsMultipleOf(t *testing.T) {
+	assert.Nil(t, IsMultipleOf[tens]("n", "query", "120", "10"))
+	err := IsMultipleOf[tens]("n", "query", "123", "10")
+	require.NotNil(t, err)
+	assert.EqualT(t, "n in query should be a multiple of 10", err.Error())
 }

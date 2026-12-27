@@ -43,6 +43,24 @@ func MinimumCmp[T Comparable[T]](path, in string, data, minimum T, exclusive boo
 	return nil
 }
 
+// Divisible is a number that checks if it is a multiple of another one, e.g. [github.com/go-openapi/strfmt.BigInt].
+//
+// IsMultipleOf returns false when the factor is 0.
+type Divisible[T any] interface {
+	IsMultipleOf(factor T) bool
+}
+
+// IsMultipleOf validates if a number is a multiple of the factor, which must be positive.
+//
+// Unlike [MultipleOf], it does not convert the number to a float64.
+func IsMultipleOf[T Divisible[T]](path, in string, data, factor T) *errors.Validation {
+	if !data.IsMultipleOf(factor) {
+		return errors.NotMultipleOf(path, in, factor, data)
+	}
+
+	return nil
+}
+
 // displayedBound returns NaN if the text of the bound is not a number.
 func displayedBound(bound interface{ String() string }) float64 {
 	const bits = 64
