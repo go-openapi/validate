@@ -5,6 +5,7 @@ package validate
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/go-openapi/errors"
@@ -41,6 +42,78 @@ func MinimumCmp[T Comparable[T]](path, in string, data, minimum T, exclusive boo
 	}
 
 	return nil
+}
+
+// EnumFunc validates if the data is a member of the enum: compare returns 0 for one of the values.
+//
+// Use it instead of [Enum] when two equal values may have different representations, e.g. 1.5 and 1.50.
+// A method expression such as strfmt.BigFloat.Cmp fits compare.
+func EnumFunc[T any](path, in string, data T, enum []T, compare func(a, b T) int) *errors.Validation {
+	for _, value := range enum {
+		if compare(data, value) == 0 {
+			return nil
+		}
+	}
+
+	values := make([]any, 0, len(enum))
+	for _, value := range enum {
+		values = append(values, value)
+	}
+
+	return errors.EnumFail(path, in, data, values)
+}
+
+// UniqueItemsFunc validates that the provided slice has unique elements: two elements are equal when compare returns 0.
+//
+// Use it instead of [UniqueItems] when two equal values may have different representations.
+// The function compare must be a strict weak ordering, as in [slices.SortFunc]. The slice is not modified.
+func UniqueItemsFunc[T any](path, in string, data []T, compare func(a, b T) int) *errors.Validation {
+	if hasDuplicateFunc(data, compare) {
+		return errors.DuplicateItems(path, in)
+	}
+
+	return nil
+}
+
+// UniquePointerItemsFunc is [UniqueItemsFunc] for a slice of pointers. Two nil pointers are equal.
+func UniquePointerItemsFunc[T any](path, in string, data []*T, compare func(a, b T) int) *errors.Validation {
+	values := make([]T, 0, len(data))
+	for _, item := range data {
+		if item != nil {
+			values = append(values, *item)
+		}
+	}
+	if len(data)-len(values) > 1 || hasDuplicateFunc(values, compare) {
+		return errors.DuplicateItems(path, in)
+	}
+
+	return nil
+}
+
+// hasDuplicateFunc sorts a copy of data, so it needs n*log(n) comparisons for n items.
+func hasDuplicateFunc[T any](data []T, compare func(a, b T) int) bool {
+	const smallSlice = 8
+	if len(data) <= smallSlice {
+		for i := range data {
+			for j := range i {
+				if compare(data[i], data[j]) == 0 {
+					return true
+				}
+			}
+		}
+
+		return false
+	}
+
+	sorted := slices.Clone(data)
+	slices.SortFunc(sorted, compare)
+	for i := 1; i < len(sorted); i++ {
+		if compare(sorted[i-1], sorted[i]) == 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Divisible is a number that checks if it is a multiple of another one, e.g. [github.com/go-openapi/strfmt.BigInt].
