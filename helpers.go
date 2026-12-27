@@ -117,30 +117,8 @@ func localRefPath(ref string) pathSegments {
 }
 
 const (
-	stringFormatDate     = "date"
-	stringFormatDateTime = "date-time"
-	stringFormatPassword = "password"
-	stringFormatByte     = "byte"
+	stringFormatByte = "byte"
 	// stringFormatBinary       = "binary".
-	stringFormatCreditCard   = "creditcard"
-	stringFormatDuration     = "duration"
-	stringFormatEmail        = "email"
-	stringFormatHexColor     = "hexcolor"
-	stringFormatHostname     = "hostname"
-	stringFormatIPv4         = "ipv4"
-	stringFormatIPv6         = "ipv6"
-	stringFormatISBN         = "isbn"
-	stringFormatISBN10       = "isbn10"
-	stringFormatISBN13       = "isbn13"
-	stringFormatMAC          = "mac"
-	stringFormatBSONObjectID = "bsonobjectid"
-	stringFormatRGBColor     = "rgbcolor"
-	stringFormatSSN          = "ssn"
-	stringFormatURI          = "uri"
-	stringFormatUUID         = "uuid"
-	stringFormatUUID3        = "uuid3"
-	stringFormatUUID4        = "uuid4"
-	stringFormatUUID5        = "uuid5"
 
 	integerFormatInt32  = "int32"
 	integerFormatInt64  = "int64"
