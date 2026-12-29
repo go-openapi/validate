@@ -1,5 +1,5 @@
-github.com/go-openapi/analysis v1.1.1 h1:sRhPVEyvoYFvjeAtrmETWGe8U12BFeoDepJMKKbnB0E=
-github.com/go-openapi/analysis v1.1.1/go.mod h1:ZJqjJ1QA6QGlVl6rmZ3zHP3FlRJj/m4mQ5+jNklqPI8=
+github.com/go-openapi/analysis v1.1.2 h1:WkGcsrBTaO2mh/oyXU/Wyfvw6NIglmg0IsITddm7TUQ=
+github.com/go-openapi/analysis v1.1.2/go.mod h1:ZJqjJ1QA6QGlVl6rmZ3zHP3FlRJj/m4mQ5+jNklqPI8=
 github.com/go-openapi/core/json v0.0.5 h1:vIrL93GKQgbyMBjgJw9skWs2uK0OTi3rFslPE49YNNQ=
 github.com/go-openapi/core/json v0.0.5/go.mod h1:iUgI9IOoocio57+WkMR3YKPVGcMYpjl9UsMRy33dUgU=
 github.com/go-openapi/errors v0.23.0 h1:pFjHzz0aegNzj8GzmbuL1J3WN5gdtmr6SCrB5TrqG7M=
