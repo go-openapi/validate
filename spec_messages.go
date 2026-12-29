@@ -53,8 +53,15 @@ const (
 	// left optional. An instance that omits it cannot be resolved to a subtype.
 	DiscriminatorNotRequiredError = "discriminator %q of %q is not in the required property list"
 
-	// DuplicateParamNameError ...
+	// DuplicateHeaderNameError indicates two header parameters, or two response headers, with names that
+	// differ only by case. HTTP header names are not case-sensitive: both are the same header.
+	DuplicateHeaderNameError = "%s declares %q and %q, which are the same header: header names are not case-sensitive"
+
+	// DuplicateParamNameError indicates two parameters of an operation with the same name and location.
 	DuplicateParamNameError = "duplicate parameter name %q for %q in operation %q"
+
+	// DuplicatePathItemParamNameError indicates two parameters of a path item with the same name and location.
+	DuplicatePathItemParamNameError = "duplicate parameter name %q for %q in path %q"
 
 	// DuplicatePropertiesError ...
 	DuplicatePropertiesError = "definition %q contains duplicate properties: %v"
@@ -334,6 +341,14 @@ func multipleBodyParamMsg(operation string, args any) errors.Error {
 
 func pathParamNotUniqueMsg(path, param, arg string) errors.Error {
 	return errors.New(errors.CompositeErrorCode, PathParamNotUniqueError, path, param, arg)
+}
+
+func duplicateHeaderNameMsg(owner, first, name string) errors.Error {
+	return errors.New(errors.CompositeErrorCode, DuplicateHeaderNameError, owner, first, name)
+}
+
+func duplicatePathItemParamNameMsg(in, param, path string) errors.Error {
+	return errors.New(errors.CompositeErrorCode, DuplicatePathItemParamNameError, param, in, path)
 }
 
 func duplicateParamNameMsg(path, param, operation string) errors.Error {

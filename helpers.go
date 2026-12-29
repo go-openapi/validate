@@ -55,6 +55,7 @@ const (
 	swaggerDefinitions      = "definitions"
 	swaggerResponses        = "responses"
 	swaggerParameters       = "parameters"
+	swaggerHeader           = "header"
 	swaggerHeaders          = "headers"
 	swaggerOperationID      = "operationId"
 	swaggerSecurity         = "security"

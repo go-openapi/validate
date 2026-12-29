@@ -68,12 +68,15 @@ It can only be set in Go code: `swagger validate` has no flag for it.
 ## Parameters
 
 Checked on every operation, after `$ref` resolution. Parameters declared on the path item count for each of its
-operations, except for `DuplicateParamNameError`, which only looks at the operation's own list.
+operations. Duplicates are looked up in each list on its own: an operation may declare a parameter of its path item
+again, to override it. Header names are not case-sensitive, so `x-request-id` overrides `X-Request-Id`.
 
 | Message constant | Level | Fires when | Example message |
 |---|---|---|---|
 | `PathParamRequiredError` | error | a parameter `in: path` lacks `required: true` (the meta-schema rejects this too) | `in operation "getPet",path param "id" must be declared as required` |
 | `DuplicateParamNameError` | error | two parameters of an operation share `in` and `name` | `duplicate parameter name "limit" for "query" in operation "listPets"` |
+| `DuplicatePathItemParamNameError` | error | two parameters of a path item share `in` and `name` | `duplicate parameter name "limit" for "query" in path "/pets"` |
+| `DuplicateHeaderNameError` | error | the names of two `in: header` parameters of an operation, or of a path item, differ only by case | `operation "listPets" declares "X-Request-Id" and "x-request-id", which are the same header: header names are not case-sensitive` |
 | `MultipleBodyParamError` | error | an operation has more than one `in: body` parameter | `operation "addPet" has more than 1 body param: ["a" "b"]` |
 | `BothFormDataAndBodyError` | error | an operation has both `in: body` and `in: formData` parameters | `operation "addPet" has both formData and body parameters. Only one such In: type may be used for a given operation` |
 | `InvalidParameterDefinitionError` | error | a body parameter has a non-object `type` or no `schema`, or another parameter has no `type` (the meta-schema rejects these too) | `invalid definition for parameter b in body in operation "addPet"` |
@@ -91,6 +94,7 @@ operations, except for `DuplicateParamNameError`, which only looks at the operat
 |---|---|---|---|
 | `NonUniqueOperationIDError` | error | two operations have the same `operationId`; operations without one are not compared | `"dup" is defined 2 times` |
 | `NoValidResponseError` | error | an operation has no `responses` (the meta-schema always rejects this first) | `operation "listPets" has no valid response` |
+| `DuplicateHeaderNameError` | error | the names of two headers of a response differ only by case; a top-level response is checked once, where it is declared | `response 200 of operation "listPets" declares "X-Rate" and "x-rate", which are the same header: header names are not case-sensitive` |
 | `ArrayInHeaderRequiresItemsError` | error | a response header has `type: array` and no `items` (the meta-schema rejects this too) | `header "X-Rate" for "listPets" is a collection without an element type (array requires items definition)` |
 | `InvalidPatternInHeaderError` | error | a response header's `pattern` is not a valid Go regular expression | `in operation "listPets", header X-Rate for response 200 has invalid pattern "a(b": error parsing regexp: missing closing ): ` + "`a(b`" |
 | `RefNotAllowedInHeaderError` | error | a response header uses `$ref`; reported by the meta-schema stage, next to its own messages | `in "paths./pets.get.responses.200": $ref are not allowed in headers. In context for header "X-Rate", one may not use $ref=":#/definitions/Rate"` |
@@ -250,7 +254,7 @@ that enforces each one.
 | each tag name MUST be unique | not checked; the meta-schema only rejects two identical tag objects |
 | a path parameter's `name` MUST match a segment of the path | `PathParamNotInPathError` |
 | a path parameter MUST have `required: true` | meta-schema, `PathParamRequiredError` |
-| the parameter list MUST NOT include duplicates (same `name` and `in`) | `DuplicateParamNameError`, for the operation's own parameters only |
+| the parameter list MUST NOT include duplicates (same `name` and `in`) | `DuplicateParamNameError`, `DuplicatePathItemParamNameError`, `DuplicateHeaderNameError` |
 | there can be one body parameter at most | `MultipleBodyParamError` |
 | body and form parameters cannot exist together | `BothFormDataAndBodyError` |
 | a parameter's `type` MUST be a simple type; `file` only `in: formData` | meta-schema |
@@ -275,7 +279,6 @@ Beyond the rules marked "not checked" above:
 * Scopes declared twice in an `oauth2` scheme. `scopes` is a map, so the last value wins.
 * The kind of object a `$ref` points to.
 * `required` and `discriminator` in inline body parameter and response schemas: only definitions are checked.
-* Duplicate parameters on the path item.
 * `properties` written next to `allOf` in the same definition, for `DuplicatePropertiesError`.
 * Defaults and examples in unused top-level parameters and responses.
 * Response `examples` under any key other than `application/json`, including `application/json; charset=utf-8`.
