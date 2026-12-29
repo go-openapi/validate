@@ -172,6 +172,8 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	errs.Merge(s.validateDuplicateOperationIDs())
 	errs.Merge(s.validateDuplicatePropertyNames()) // error -
 	errs.Merge(s.validateParameters())             // error -
+	errs.Merge(s.validateUniquePathItemParams())   // error -
+	errs.Merge(s.validateUniqueResponseHeaders())  // error -
 	errs.Merge(s.validateItems())                  // error -
 	errs.Merge(s.validateSecurityRequirements())   // error and warning
 	errs.Merge(s.validateDiscriminators())         // error -
@@ -771,7 +773,7 @@ func (s *SpecValidator) validateParameters() *Result {
 	// - for each method, path is unique, regardless of path parameters
 	//   e.g. GET:/petstore/{id}, GET:/petstore/{pet}, GET:/petstore are
 	//   considered duplicate paths, if StrictPathParamUniqueness is enabled.
-	// - each parameter should have a unique `name` and `type` combination
+	// - each parameter should have a unique `name` and `in` combination
 	// - each operation should have only 1 parameter of type body
 	// - there must be at most 1 parameter in body
 	// - parameters with pattern property must specify valid patterns
@@ -990,35 +992,6 @@ func (s *SpecValidator) firstUnresolvableRef() pathSegments {
 	}
 
 	return first
-}
-
-func (s *SpecValidator) checkUniqueParams(path, method string, op *spec.Operation) *Result {
-	// Check for duplicate parameters declaration in param section.
-	// Each parameter should have a unique `name` and `type` combination
-	// NOTE: this could be factorized in analysis (when constructing the params map)
-	// However, there are some issues with such a factorization:
-	// - analysis does not seem to fully expand params
-	// - param keys may be altered by x-go-name
-	res := validatorPools.results.Borrow()
-	pnames := make(map[string]struct{})
-
-	if op.Parameters != nil { // Safeguard
-		for _, ppr := range op.Parameters {
-			var ok bool
-			pr, red := paramHelp.resolveParam(path, method, op.ID, &ppr, s) //#nosec
-			res.Merge(red)
-
-			if pr != nil && pr.Name != "" { // params with empty name does no participate the check
-				key := fmt.Sprintf("%s#%s", pr.In, pr.Name)
-
-				if _, ok = pnames[key]; ok {
-					res.addErrorsAt(s.parameterPath(path, method, pr.In, pr.Name), duplicateParamNameMsg(pr.In, pr.Name, op.ID))
-				}
-				pnames[key] = struct{}{}
-			}
-		}
-	}
-	return res
 }
 
 // expandedAnalyzer returns expanded.Analyzer when it is available.
