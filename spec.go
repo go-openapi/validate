@@ -319,34 +319,31 @@ func (s *SpecValidator) validateDuplicatePropertyNames() *Result {
 	// definition can't declare a property that's already defined by one of its ancestors
 	res := validatorPools.results.Borrow()
 	definitions := s.spec.Spec().Definitions
+	resolve := s.cachedRefResolver()
 	for _, k := range sortedKeys(definitions) {
 		sch := definitions[k]
 		if len(sch.AllOf) == 0 {
 			continue
 		}
 
-		knownanc := map[string]struct{}{
-			"#/definitions/" + k: {},
+		ancestry := walkAncestry(k, &sch, resolve)
+		if ancestry.res.HasErrors() {
+			res.Merge(ancestry.res)
 		}
 
-		ancs, rec := s.validateCircularAncestry(k, sch, knownanc)
-		if rec != nil && (rec.HasErrors() || !rec.HasWarnings()) {
-			res.Merge(rec)
-		}
-		if len(ancs) > 0 {
-			res.addErrorsAt(newPathSegments(swaggerDefinitions, k), circularAncestryDefinitionMsg(k, ancs))
+		if err := ancestry.fault(); err != nil {
+			res.addErrorsAt(newPathSegments(swaggerDefinitions, k), err)
 			if !s.Options.ContinueOnErrors {
 				return res
 			}
 
-			// the ancestry loops back on itself: searching it for duplicate
-			// property names would not terminate, so this definition stops here
-			// and the next one is examined.
+			// Skip the search for duplicate property names: it does not terminate on a cycle,
+			// it has no depth cap, and on a diamond it finds every property of the shared ancestor.
 			continue
 		}
 
 		knowns := make(map[string]struct{})
-		dups, rep := s.validateSchemaPropertyNames(k, sch, knowns)
+		dups, rep := s.validateSchemaPropertyNames(k, sch, knowns, resolve)
 		if rep != nil && (rep.HasErrors() || rep.HasWarnings()) {
 			res.Merge(rep)
 		}
@@ -370,7 +367,9 @@ func (s *SpecValidator) resolveRef(ref *spec.Ref) (*spec.Schema, error) {
 	return spec.ResolveRef(s.spec.Spec(), ref)
 }
 
-func (s *SpecValidator) validateSchemaPropertyNames(nm string, sch spec.Schema, knowns map[string]struct{}) ([]dupProp, *Result) {
+func (s *SpecValidator) validateSchemaPropertyNames(
+	nm string, sch spec.Schema, knowns map[string]struct{}, resolve refResolver,
+) ([]dupProp, *Result) {
 	var dups []dupProp
 
 	schn := nm
@@ -379,7 +378,7 @@ func (s *SpecValidator) validateSchemaPropertyNames(nm string, sch spec.Schema, 
 
 	for schc.Ref.String() != "" {
 		// gather property names
-		reso, err := s.resolveRef(&schc.Ref)
+		reso, err := resolve(&schc.Ref)
 		if err != nil {
 			errorHelp.addPointerError(res, err, schc.Ref.String(), nm)
 			return dups, res
@@ -390,7 +389,7 @@ func (s *SpecValidator) validateSchemaPropertyNames(nm string, sch spec.Schema, 
 
 	if len(schc.AllOf) > 0 {
 		for _, chld := range schc.AllOf {
-			dup, rep := s.validateSchemaPropertyNames(schn, chld, knowns)
+			dup, rep := s.validateSchemaPropertyNames(schn, chld, knowns, resolve)
 			if rep != nil && (rep.HasErrors() || rep.HasWarnings()) {
 				res.Merge(rep)
 			}
@@ -409,55 +408,6 @@ func (s *SpecValidator) validateSchemaPropertyNames(nm string, sch spec.Schema, 
 	}
 
 	return dups, res
-}
-
-func (s *SpecValidator) validateCircularAncestry(nm string, sch spec.Schema, knowns map[string]struct{}) ([]string, *Result) {
-	res := validatorPools.results.Borrow()
-
-	if sch.Ref.String() == "" && len(sch.AllOf) == 0 { // Safeguard. We should not be able to actually get there
-		return nil, res
-	}
-	var ancs []string
-
-	schn := nm
-	schc := &sch
-
-	for schc.Ref.String() != "" {
-		reso, err := s.resolveRef(&schc.Ref)
-		if err != nil {
-			errorHelp.addPointerError(res, err, schc.Ref.String(), nm)
-			return ancs, res
-		}
-		schc = reso
-		schn = sch.Ref.String()
-	}
-
-	if schn != nm && schn != "" {
-		if _, ok := knowns[schn]; ok {
-			ancs = append(ancs, schn)
-		}
-		knowns[schn] = struct{}{}
-
-		if len(ancs) > 0 {
-			return ancs, res
-		}
-	}
-
-	if len(schc.AllOf) > 0 {
-		for _, chld := range schc.AllOf {
-			if chld.Ref.String() != "" || len(chld.AllOf) > 0 {
-				anc, rec := s.validateCircularAncestry(schn, chld, knowns)
-				if rec != nil && (rec.HasErrors() || !rec.HasWarnings()) {
-					res.Merge(rec)
-				}
-				ancs = append(ancs, anc...)
-				if len(ancs) > 0 {
-					return ancs, res
-				}
-			}
-		}
-	}
-	return ancs, res
 }
 
 //nolint:gocognit // refactor in a forthcoming PR
