@@ -180,17 +180,19 @@ func (o *objectValidator) checkArrayMustHaveItems(res *Result, val map[string]an
 	res.addErrorsAt(o.Path, errors.Required(jsonItems, o.Path.dotted(), item))
 }
 
+func (o *objectValidator) itemsIsKeyword() bool {
+	// The Swagger meta-schema explicitly declares "items" where it is a keyword.
+	// In maps such as response headers, "items" is a user-defined name.
+	if o.Options.validatingSpec {
+		_, declared := o.Properties[jsonItems]
+		return declared
+	}
+
+	return !o.isProperties() && !o.isDefault() && !o.isExample()
+}
+
 func (o *objectValidator) checkItemsMustBeTypeArray(res *Result, val map[string]any) {
-	if val == nil {
-		return
-	}
-
-	if o.isProperties() || o.isDefault() || o.isExample() {
-		return
-	}
-
-	_, itemsKeyFound := val[jsonItems]
-	if !itemsKeyFound {
+	if _, found := val[jsonItems]; !found || !o.itemsIsKeyword() {
 		return
 	}
 

@@ -901,6 +901,81 @@ func TestItemsProperty_Issue43(t *testing.T) {
 	assert.TrueT(t, found)
 }
 
+func TestSpec_ItemsAsName_Issue342(t *testing.T) {
+	t.Parallel()
+
+	const raw = `{
+		"swagger": "2.0",
+		"info": {"title": "Example", "version": "1"},
+		"paths": {"/a": {"get": {
+			"parameters": [{"$ref": "#/parameters/items"}],
+			"responses": {
+				"200": {"$ref": "#/responses/items"},
+				"default": {"description": "Error", "headers": {"items": {"type": "string"}}}
+			}
+		}}},
+		"parameters": {"items": {
+			"name": "q", "in": "query", "type": "string",
+			"x-extra": {"items": "value"}
+		}},
+		"responses": {"items": {
+			"description": "OK",
+			"headers": {"items": {"type": "string"}},
+			"schema": {"$ref": "#/definitions/items"}
+		}},
+		"definitions": {
+			"items": {"type": "array", "items": {"type": "string"}},
+			"Object": {
+				"type": "object",
+				"properties": {"items": {"type": "string"}},
+				"default": {"items": "value"},
+				"example": {"items": "value"}
+			}
+		}
+	}`
+
+	doc, err := loads.Analyzed(json.RawMessage(raw), "")
+	require.NoError(t, err)
+	require.NoError(t, Spec(doc, strfmt.Default))
+
+	// Keyword detection must be independent of the meta-schema ID.
+	meta := spec.MustLoadSwagger20Schema()
+	meta.ID = "https://example.org/swagger.json#"
+	errs, _ := NewSpecValidator(meta, strfmt.Default).Validate(doc)
+	require.Empty(t, errs.Errors)
+}
+
+func TestSpec_ItemsAsKeyword_Issue342(t *testing.T) {
+	t.Parallel()
+
+	const raw = `{
+		"swagger": "2.0",
+		"info": {"title": "Example", "version": "1"},
+		"paths": {},
+		"responses": {"Test": {
+			"description": "OK",
+			"headers": {
+				"items": {"type": "string", "items": {"type": "string"}},
+				"example": {"type": "string", "items": {"type": "string"}}
+			}
+		}},
+		"definitions": {
+			"items": {"items": {"type": "string"}},
+			"default": {"type": "string", "items": {"type": "string"}},
+			"properties": {"type": "object", "items": {"type": "string"}}
+		}
+	}`
+
+	doc, err := loads.Analyzed(json.RawMessage(raw), "")
+	require.NoError(t, err)
+	err = Spec(doc, strfmt.Default)
+	require.ErrorContains(t, err, "responses.Test.headers.items in body must be of type array")
+	require.ErrorContains(t, err, "responses.Test.headers.example in body must be of type array")
+	require.ErrorContains(t, err, "type in definitions.items is required")
+	require.ErrorContains(t, err, "definitions.default in body must be of type array")
+	require.ErrorContains(t, err, "definitions.properties in body must be of type array")
+}
+
 func Test_Issue2137(t *testing.T) {
 	fp := filepath.Join("testdata", "bugs", "2137", "fixture-2137.yaml")
 	res, _ := loadAndValidate(t, fp)
