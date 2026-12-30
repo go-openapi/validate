@@ -44,6 +44,13 @@ const (
 	// DefaultValueInDoesNotValidateError ...
 	DefaultValueInDoesNotValidateError = "in operation %q, default value in %s does not validate its schema"
 
+	// DiamondAncestryDefinitionError indicates a definition that reaches the same ancestor through two allOf paths.
+	// Such a definition inherits the ancestor twice. This validator does not support it.
+	DiamondAncestryDefinitionError = "definition %q has diamond-shaped ancestry, which is not supported: %s is reached through both [%s] and [%s]"
+
+	// TooDeepAncestryDefinitionError indicates a definition with a path of allOf ancestors longer than the supported maximum.
+	TooDeepAncestryDefinitionError = "definition %q has allOf ancestry deeper than %d levels"
+
 	// DiscriminatorNotDefinedError indicates a schema whose discriminator names a property the
 	// schema does not declare. A discriminator tells subtypes apart by the value of that property,
 	// so an instance has nowhere to carry the value when the property is not declared.
@@ -273,6 +280,14 @@ func nonUniqueOperationIDMsg(path string, i int) errors.Error {
 
 func circularAncestryDefinitionMsg(path string, args any) errors.Error {
 	return errors.New(errors.CompositeErrorCode, CircularAncestryDefinitionError, path, args)
+}
+
+func diamondAncestryDefinitionMsg(path string, d diamondAncestor) errors.Error {
+	return errors.New(errors.CompositeErrorCode, DiamondAncestryDefinitionError, path, d.Ancestor, d.Paths[0], d.Paths[1])
+}
+
+func tooDeepAncestryDefinitionMsg(path string, maxDepth int) errors.Error {
+	return errors.New(errors.CompositeErrorCode, TooDeepAncestryDefinitionError, path, maxDepth)
 }
 
 func duplicatePropertiesMsg(path string, args any) errors.Error {

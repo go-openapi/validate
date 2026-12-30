@@ -113,7 +113,9 @@ again, to override it. Header names are not case-sensitive, so `x-request-id` ov
 | `DiscriminatorNotDefinedError` | error | a definition's `discriminator` names a property the definition does not declare, `allOf` members included | `discriminator "kind" of "Pet" is not defined as a property of that schema` |
 | `DiscriminatorNotRequiredError` | error | the `discriminator` property is not in `required` | `discriminator "kind" of "Pet" is not in the required property list` |
 | `DuplicatePropertiesError` | error | two `allOf` members of a definition declare the same property | `definition "Dog" contains duplicate properties: [Dog.name]` |
-| `CircularAncestryDefinitionError` | error | a definition's `allOf` leads back to the definition itself | `definition "A" has circular ancestry: [#/definitions/A]` |
+| `CircularAncestryDefinitionError` | error | a definition's `allOf` leads back to the definition itself, or to an ancestor that is its own ancestor | `definition "A" has circular ancestry: [#/definitions/A]` |
+| `DiamondAncestryDefinitionError` | error | a definition reaches the same ancestor through two `allOf` paths | `definition "D" has diamond-shaped ancestry, which is not supported: #/definitions/A is reached through both [#/definitions/B -> #/definitions/A] and [#/definitions/C -> #/definitions/A]` |
+| `TooDeepAncestryDefinitionError` | error | the `allOf` ancestry of a definition is deeper than 128 levels | `definition "A" has allOf ancestry deeper than 128 levels` |
 
 ## Default values
 
