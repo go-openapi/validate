@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -116,4 +117,38 @@ func nullFindings(doc *loads.Document, options ...Option) []string {
 	slices.Sort(found)
 
 	return slices.Compact(found)
+}
+
+func TestNullValues_Enum(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		schema  string
+		data    any
+		isValid bool
+	}{
+		{"null in enum", `{"enum": ["a", null]}`, nil, true},
+		{"null in enum, null type", `{"type": ["string", "null"], "enum": ["a", null]}`, nil, true},
+		{"other value", `{"enum": [null, "a"]}`, "a", true},
+		{"null not in enum", `{"enum": ["a"]}`, nil, false},
+		{"null in enum, rejected by the type", `{"type": "string", "enum": ["a", null]}`, nil, false},
+		{"value not in enum", `{"enum": ["a", null]}`, "b", false},
+		{"zero value not in enum", `{"enum": ["a", null]}`, "", false},
+		{"nested", `{"properties": {"p": {"enum": ["a", null]}}}`, map[string]any{"p": nil}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			schema := new(spec.Schema)
+			require.NoError(t, json.Unmarshal([]byte(tc.schema), schema))
+
+			err := AgainstSchema(schema, tc.data, strfmt.Default)
+			if tc.isValid {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+		})
+	}
+
+	// the function called by generated code gives the same results
+	require.Nil(t, Enum("p", "body", nil, []any{"a", nil}))
+	require.NotNil(t, Enum("p", "body", nil, []any{"a"}))
 }

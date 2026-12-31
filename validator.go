@@ -274,7 +274,11 @@ func (b *basicCommonValidator) Validate(data any) (res *Result) {
 
 	for _, enumValue := range b.Enum {
 		actualType := reflect.TypeOf(enumValue)
-		if actualType == nil { // Safeguard
+		if actualType == nil {
+			if data == nil {
+				return nil
+			}
+
 			continue
 		}
 
