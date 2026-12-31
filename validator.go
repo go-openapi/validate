@@ -70,8 +70,11 @@ func (i *itemsValidator) Validate(index int, data any) *Result {
 		}()
 	}
 
-	tpe := reflect.TypeOf(data)
-	kind := tpe.Kind()
+	kind := reflect.Invalid // a null: the type validator rejects it
+	if data != nil {
+		kind = reflect.TypeOf(data).Kind()
+	}
+
 	var result *Result
 	if i.Options.recycleResult {
 		result = validatorPools.results.Borrow()
