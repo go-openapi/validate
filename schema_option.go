@@ -17,6 +17,7 @@ type SchemaValidatorOptions struct {
 	recycleValidators             bool
 	recycleResult                 bool
 	skipSchemataResult            bool
+	validatingSpec                bool
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
 	// ownSchemata tells the validators that the schemata they walk are theirs to rewrite.
