@@ -212,7 +212,7 @@ func TestSchemaValidator_ItemsInMap(t *testing.T) {
 	data := map[string]any{"items": "value"}
 
 	require.NoError(t, AgainstSchema(schema, data, strfmt.Default))
-	require.ErrorContains(t, AgainstSchema(schema, data, strfmt.Default, SwaggerSchema(true)), "must be of type array")
+	require.NoError(t, AgainstSchema(schema, data, strfmt.Default, SwaggerSchema(true)))
 }
 
 func TestSchemaValidator_ValidatePointerToStruct(t *testing.T) {

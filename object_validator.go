@@ -155,6 +155,20 @@ func (o *objectValidator) isExample() bool {
 	return (last == swaggerExample || last == swaggerExamples) && p.beforeLast() != swaggerExample
 }
 
+// itemsIsKeyword returns true when "items" is the schema keyword in the validated object,
+// and false when it is a user-defined name, e.g. a response header or a definition.
+//
+// The Swagger meta-schema declares "items" in properties wherever it is a keyword.
+func (o *objectValidator) itemsIsKeyword() bool {
+	if _, declared := o.Properties[jsonItems]; declared {
+		return true
+	}
+
+	isMap := o.AdditionalProperties != nil && o.AdditionalProperties.Allows
+
+	return !isMap && !o.isProperties() && !o.isDefault() && !o.isExample()
+}
+
 func (o *objectValidator) checkArrayMustHaveItems(res *Result, val map[string]any) {
 	// for swagger 2.0 schemas, there is an additional constraint to have array items defined explicitly.
 	// with pure jsonschema draft 4, one may have arrays with undefined items (i.e. any type).
@@ -180,19 +194,17 @@ func (o *objectValidator) checkArrayMustHaveItems(res *Result, val map[string]an
 	res.addErrorsAt(o.Path, errors.Required(jsonItems, o.Path.dotted(), item))
 }
 
-func (o *objectValidator) itemsIsKeyword() bool {
-	// The Swagger meta-schema explicitly declares "items" where it is a keyword.
-	// In maps such as response headers, "items" is a user-defined name.
-	if o.Options.validatingSpec {
-		_, declared := o.Properties[jsonItems]
-		return declared
+func (o *objectValidator) checkItemsMustBeTypeArray(res *Result, val map[string]any) {
+	if val == nil {
+		return
 	}
 
-	return !o.isProperties() && !o.isDefault() && !o.isExample()
-}
+	if !o.itemsIsKeyword() {
+		return
+	}
 
-func (o *objectValidator) checkItemsMustBeTypeArray(res *Result, val map[string]any) {
-	if _, found := val[jsonItems]; !found || !o.itemsIsKeyword() {
+	_, itemsKeyFound := val[jsonItems]
+	if !itemsKeyFound {
 		return
 	}
 
