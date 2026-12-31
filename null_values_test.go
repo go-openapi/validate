@@ -5,6 +5,7 @@ package validate
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -100,23 +101,33 @@ func TestNullValues_OtherData(t *testing.T) {
 	require.Error(t, AgainstSchema(schema, nil, strfmt.Default, SwaggerSchema(true)))
 }
 
-// nullFindings returns the locations of the errors and warnings about a default, an example or an enum value.
+// nullFindings returns the locations found by [valueFindings] in the definition D.
 func nullFindings(doc *loads.Document, options ...Option) []string {
+	return valueFindings(doc, options...)["D"]
+}
+
+// valueFindings returns the locations of the errors and warnings about a default, an example or an enum value
+// of a definition. The locations are sorted, and grouped by the name of the definition.
+func valueFindings(doc *loads.Document, options ...Option) map[string][]string {
 	validator := NewSpecValidator(doc.Schema(), strfmt.Default, options...)
 	validator.SetContinueOnErrors(true)
 	res, _ := validator.Validate(doc)
 
-	var found []string
+	found := make(map[string][]string)
 	for _, located := range append(res.LocatedErrors(), res.LocatedWarnings()...) {
-		for _, keyword := range []string{"/default", "/example", "/enum"} {
-			if strings.HasPrefix(located.Pointer, "/definitions/D"+keyword) {
-				found = append(found, located.Pointer)
-			}
+		location, isDefinition := strings.CutPrefix(located.Pointer, "/definitions/")
+		name, value, _ := strings.Cut(location, "/")
+		keyword, _, _ := strings.Cut(value, "/")
+		if isDefinition && slices.Contains([]string{"default", "example", "enum"}, keyword) {
+			found[name] = append(found[name], located.Pointer)
 		}
 	}
-	slices.Sort(found)
+	for name, locations := range found {
+		slices.Sort(locations)
+		found[name] = slices.Compact(locations)
+	}
 
-	return slices.Compact(found)
+	return found
 }
 
 func TestNullValues_Enum(t *testing.T) {
@@ -151,4 +162,88 @@ func TestNullValues_Enum(t *testing.T) {
 	// the function called by generated code gives the same results
 	require.Nil(t, Enum("p", "body", nil, []any{"a", nil}))
 	require.NotNil(t, Enum("p", "body", nil, []any{"a"}))
+}
+
+// TestNullValues_Matrix crosses the schemas that may accept a null with the extensions and with the two modes.
+//
+// The extensions replace the null type in Swagger mode. JSON Schema draft 4 does not interpret them.
+func TestNullValues_Matrix(t *testing.T) {
+	type testCase struct {
+		name       string
+		definition string
+		schema     string
+		swagger    bool // accepts a null in Swagger mode
+		draft4     bool // accepts a null in JSON Schema draft 4
+	}
+
+	const combinations = 32 // 8 schemas with 4 extensions each
+	cases := make([]testCase, 0, combinations)
+	for _, tc := range []struct {
+		name   string
+		schema string
+		plain  bool // accepts a null without the help of an extension
+	}{
+		{"type", `"type": "string"`, false},
+		{"type, enum without null", `"type": "string", "enum": ["a"]`, false},
+		{"type, enum with null", `"type": "string", "enum": ["a", null]`, false},
+		{"enum without null", `"enum": ["a"]`, false},
+		{"enum with null", `"enum": ["a", null]`, true},
+		{"null type", `"type": ["string", "null"]`, true},
+		{"null type, enum without null", `"type": ["string", "null"], "enum": ["a"]`, false},
+		{"null type, enum with null", `"type": ["string", "null"], "enum": ["a", null]`, true},
+	} {
+		for _, ext := range []struct {
+			name      string
+			extension string
+			swagger   bool // accepts a null in Swagger mode, whatever the schema
+		}{
+			{"no extension", ``, false},
+			{"x-nullable", `, "x-nullable": true`, true},
+			{"x-isnullable", `, "x-isnullable": true`, true},
+			{"x-nullable false", `, "x-nullable": false`, false},
+		} {
+			cases = append(cases, testCase{
+				name:       tc.name + "/" + ext.name,
+				definition: fmt.Sprintf("D%d", len(cases)),
+				schema:     `{` + tc.schema + ext.extension + `}`,
+				swagger:    tc.plain || ext.swagger,
+				draft4:     tc.plain,
+			})
+		}
+	}
+
+	// a single document holds all the cases: validating one document per case is slow
+	definitions := make([]string, 0, len(cases))
+	for _, tc := range cases {
+		definitions = append(definitions, `"`+tc.definition+`": {"type": "object", "properties": {"p": `+tc.schema+`},
+			"default": {"p": null}, "example": {"p": null}, "enum": [{"p": null}]}`)
+	}
+	doc := loadEnumDoc(t, enumDoc(`{`+strings.Join(definitions, ",")+`}`))
+	swaggerFindings := valueFindings(doc)
+	draft4Findings := valueFindings(doc, SwaggerSchema(false))
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			at := "/definitions/" + tc.definition
+			rejected := []string{at + "/default/p", at + "/enum/0", at + "/example/p"}
+
+			if tc.swagger {
+				assert.Empty(t, swaggerFindings[tc.definition])
+			} else {
+				assert.Equal(t, rejected, swaggerFindings[tc.definition])
+			}
+
+			schema := new(spec.Schema)
+			require.NoError(t, json.Unmarshal([]byte(tc.schema), schema))
+			err := AgainstSchema(schema, nil, strfmt.Default)
+
+			if tc.draft4 {
+				assert.Empty(t, draft4Findings[tc.definition])
+				require.NoError(t, err)
+			} else {
+				assert.Equal(t, rejected, draft4Findings[tc.definition])
+				require.Error(t, err)
+			}
+		})
+	}
 }
