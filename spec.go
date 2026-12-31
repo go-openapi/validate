@@ -188,7 +188,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 		return errs, warnings // no point in continuing
 	}
 
-	// Defaults and examples are plain values, not schemas: the swagger rules about "type: array" and "items"
+	// Defaults, examples and enum values are plain values, not schemas: the swagger rules about "type: array" and "items"
 	// do not apply to them.
 	valueOptions := *s.schemaOptions
 	SwaggerSchema(false)(&valueOptions)
@@ -206,10 +206,11 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	errs.Merge(s.validateNonEmptyPathParamNames())
 
 	// errs.Merge(s.validateRefNoSibling()) // warning only
-	errs.Merge(s.validateReferenced())     // warning only
-	errs.Merge(s.validateDubiousRefs())    // warning only
-	errs.Merge(s.validateDubiousNames())   // warning only
-	errs.Merge(s.validateUnknownFormats()) // warning only
+	errs.Merge(s.validateReferenced())              // warning only
+	errs.Merge(s.validateDubiousRefs())             // warning only
+	errs.Merge(s.validateDubiousNames())            // warning only
+	errs.Merge(s.validateUnknownFormats())          // warning only
+	errs.Merge(s.validateEnumValues(&valueOptions)) // warning only
 
 	return errs, warnings
 }

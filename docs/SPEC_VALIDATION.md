@@ -13,6 +13,7 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 * [Schemas and definitions](#schemas-and-definitions)
 * [Default values](#default-values)
 * [Examples](#examples)
+* [Enum values](#enum-values)
 * [References](#references)
 * [Security](#security)
 * [Unused components](#unused-components)
@@ -35,7 +36,8 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 3. **Semantic checks.** Paths, parameters, operation ids, `items`, security requirements, discriminators,
    `collectionFormat`, `required` properties and `allOf` ancestry.
 4. **Default values**, then **examples.**
-5. **Warnings only:** unused components, dubious `$ref` locations, dubious names, unknown formats.
+5. **Warnings only:** unused components, dubious `$ref` locations, dubious names, unknown formats, enum values that
+   do not match their schema.
 
 `SpecValidator.Options.ContinueOnErrors` decides whether a stage runs after an earlier one found errors.
 It defaults to `false`: validation stops after stage 1, after stage 2, or after stage 3, as soon as errors exist.
@@ -158,6 +160,29 @@ and on `items`, so the warnings for those places come after a meta-schema error.
 Only the `application/json` entry of a response's `examples` is checked against the response schema.
 A bad value there gives the constraint message only, as a warning:
 `paths./pets.get.responses.200.examples in body should be less than or equal to 5`.
+
+## Enum values
+
+| Message constant | Level | Fires when | Example message |
+|---|---|---|---|
+| `InvalidEnumValueWarning` | warning | an `enum` value fails the schema or the simple type that declares it | `enum value "a" in definitions.Level does not validate its schema: definitions.Level.enum.1 in body must be of type integer: "string"` |
+
+JSON Schema allows such a value, so the spec stays valid, but no data can ever match it.
+The check covers parameters, headers, their `items`, and every schema. Each bad value gives one warning, at `enum/<index>`.
+
+In Go code, find these warnings with `errors.As` and the type [`InvalidEnumValue`][invalid-enum-value].
+It holds the value and the errors found when validating it.
+
+`null` is accepted next to `x-nullable: true` or its alias `x-isnullable: true`.
+With [`SwaggerSchema(false)`][swagger-schema], these extensions are ignored:
+declare the `null` type instead.
+
+The following cases are limits of this check:
+
+* An integer beyond 2^53 gives a warning, even when it fits an `int64`: `go-openapi/spec` decodes numbers as `float64`.
+* A value too large for `int32` gives no warning.
+* A schema with a `$ref` that can't be loaded is skipped. A relative `$ref` to another file is resolved from the current
+  directory, not from the directory of the spec.
 
 ## References
 
@@ -313,4 +338,6 @@ These are defects in the current release, listed so that a reader can tell a def
 [validator-validate]: https://pkg.go.dev/github.com/go-openapi/validate#SpecValidator.Validate
 [set-continue]: https://pkg.go.dev/github.com/go-openapi/validate#SetContinueOnErrors
 [spec-schema]: https://github.com/go-openapi/spec/blob/master/schemas/v2/schema.json
+[invalid-enum-value]: https://pkg.go.dev/github.com/go-openapi/validate#InvalidEnumValue
+[swagger-schema]: https://pkg.go.dev/github.com/go-openapi/validate#SwaggerSchema
 [swagger-spec]: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/2.0.md
