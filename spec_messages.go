@@ -237,6 +237,11 @@ const (
 	// UnknownFormatWarning flags a format that applies to no value of the declared type: values are not checked against it.
 	UnknownFormatWarning = "format %q in %s is not known for type %q: values are not checked against it"
 
+	// InvalidEnumValueWarning flags an enum value rejected by the schema that declares it: no data can match this value.
+	//
+	// The warning is an [InvalidEnumValue].
+	InvalidEnumValueWarning = "enum value %s in %s does not validate its schema: %s"
+
 	// DubiousNameWarning flags a name declared by the spec that contains a line break (\n or \r).
 	// No name in Swagger 2.0 needs one. Code generators print names into comments and string
 	// literals of the generated source, where a line break ends a // comment and turns the rest of
