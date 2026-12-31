@@ -336,6 +336,12 @@ func isMarshaler(data any) bool {
 
 // validateNull runs the only validators that apply to a null value.
 func (s *SchemaValidator) validateNull(result *Result) *Result {
+	if s.Schema != nil && s.Options.acceptsNull(s.Schema.Extensions) {
+		result.Inc()
+
+		return result
+	}
+
 	const typeIndex, commonIndex = 0, 6
 
 	for _, idx := range []int{typeIndex, commonIndex} {

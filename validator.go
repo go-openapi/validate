@@ -82,6 +82,12 @@ func (i *itemsValidator) Validate(index int, data any) *Result {
 		result = new(Result)
 	}
 
+	if data == nil && i.Options.acceptsNull(i.items.Extensions) {
+		result.Inc()
+
+		return result
+	}
+
 	path := i.path.item(index)
 
 	for idx, validator := range i.validators {

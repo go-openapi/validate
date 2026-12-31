@@ -192,6 +192,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	// do not apply to them.
 	valueOptions := *s.schemaOptions
 	SwaggerSchema(false)(&valueOptions)
+	valueOptions.nullableExtensions = s.schemaOptions.isSwagger()
 
 	// Values provided as default MUST validate their schema
 	df := &defaultValidator{SpecValidator: s, schemaOptions: &valueOptions}
