@@ -17,8 +17,6 @@ import (
 
 const (
 	swaggerEnum   = "enum"
-	xNullable     = "x-nullable"
-	xIsNullable   = "x-isnullable" // alias of x-nullable, supported by go-swagger
 	reasonsJoiner = "; "
 )
 
@@ -101,9 +99,6 @@ func (e *InvalidEnumValue) MarshalJSON() ([]byte, error) {
 // JSON Schema draft 4 has a null type for this purpose.
 func (s *SpecValidator) validateEnumValues(opts *SchemaValidatorOptions) *Result {
 	res := validatorPools.results.Borrow()
-	// opts never enables the swagger rules, because it applies to values: read them from the options of the spec
-	isSwagger := s.schemaOptions.EnableObjectArrayTypeCheck && s.schemaOptions.EnableArrayMustHaveItemsCheck
-
 	enums := s.analyzer.AllEnums()
 	simpleTypes := s.simpleTypeEnums()
 	for _, pointer := range sortedKeys(enums) {
@@ -113,13 +108,8 @@ func (s *SpecValidator) validateEnumValues(opts *SchemaValidatorOptions) *Result
 			continue
 		}
 
-		isNullable := isSwagger && hasNullableExtension(schema.Extensions)
 		at := localRefPath(pointer)
 		for i, value := range enums[pointer] {
-			if value == nil && isNullable {
-				continue
-			}
-
 			valueAt := at.child(swaggerEnum).item(i)
 			if reasons := s.enumValueMismatch(schema, valueAt, value, opts); len(reasons) > 0 {
 				res.addWarningsAt(valueAt, newInvalidEnumValue(value, at.dotted(), reasons))
@@ -128,14 +118,6 @@ func (s *SpecValidator) validateEnumValues(opts *SchemaValidatorOptions) *Result
 	}
 
 	return res
-}
-
-// hasNullableExtension returns true if x-nullable or x-isnullable is true.
-func hasNullableExtension(extensions spec.Extensions) bool {
-	isNullable, _ := extensions.GetBool(xNullable)
-	isAliasNullable, _ := extensions.GetBool(xIsNullable)
-
-	return isNullable || isAliasNullable
 }
 
 // simpleTypeEnums returns the locations of the enums declared by parameters, headers and their items.

@@ -17,6 +17,7 @@ type SchemaValidatorOptions struct {
 	recycleValidators             bool
 	recycleResult                 bool
 	skipSchemataResult            bool
+	nullableExtensions            bool // accept null next to "x-nullable: true" or "x-isnullable: true"
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
 	// ownSchemata tells the validators that the schemata they walk are theirs to rewrite.

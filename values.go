@@ -41,6 +41,9 @@ func EnumCase(path, in string, data any, enum any, caseSensitive bool) *errors.V
 	for i := range val.Len() {
 		ele := val.Index(i)
 		enumValue := ele.Interface()
+		if data == nil && enumValue == nil {
+			return nil
+		}
 		if data != nil {
 			if reflect.DeepEqual(data, enumValue) {
 				return nil
@@ -50,7 +53,7 @@ func EnumCase(path, in string, data any, enum any, caseSensitive bool) *errors.V
 				return nil
 			}
 			actualType := reflect.TypeOf(enumValue)
-			if actualType == nil { // Safeguard. Frankly, I don't know how we may get a nil
+			if actualType == nil { // the enum lists a null
 				continue
 			}
 			expectedValue := reflect.ValueOf(data)

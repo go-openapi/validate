@@ -14,6 +14,7 @@ Values in quotes (`"listPets"`, `"id"`) come from the spec being validated.
 * [Default values](#default-values)
 * [Examples](#examples)
 * [Enum values](#enum-values)
+* [Null values](#null-values)
 * [References](#references)
 * [Security](#security)
 * [Unused components](#unused-components)
@@ -173,9 +174,7 @@ The check covers parameters, headers, their `items`, and every schema. Each bad 
 In Go code, find these warnings with `errors.As` and the type [`InvalidEnumValue`][invalid-enum-value].
 It holds the value and the errors found when validating it.
 
-`null` is accepted next to `x-nullable: true` or its alias `x-isnullable: true`.
-With [`SwaggerSchema(false)`][swagger-schema], these extensions are ignored:
-declare the `null` type instead.
+[`null` is accepted](#null-values) next to `x-nullable: true`.
 
 The following cases are limits of this check:
 
@@ -183,6 +182,15 @@ The following cases are limits of this check:
 * A value too large for `int32` gives no warning.
 * A schema with a `$ref` that can't be loaded is skipped. A relative `$ref` to another file is resolved from the current
   directory, not from the directory of the spec.
+
+## Null values
+
+Swagger 2.0 has no `null` type. A `null` in a default, an example or an enum is accepted when the schema or the `items` for it
+sets `x-nullable: true`, or its alias `x-isnullable: true`. It is accepted even when an `enum` next to it does not list `null`.
+
+Extensions written next to a `$ref` are ignored, like any other sibling of a `$ref`. Set `x-nullable` in the definition instead.
+
+With [`SwaggerSchema(false)`][swagger-schema], these extensions are ignored: declare the `null` type instead.
 
 ## References
 

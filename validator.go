@@ -70,13 +70,22 @@ func (i *itemsValidator) Validate(index int, data any) *Result {
 		}()
 	}
 
-	tpe := reflect.TypeOf(data)
-	kind := tpe.Kind()
+	kind := reflect.Invalid // a null: the type validator rejects it
+	if data != nil {
+		kind = reflect.TypeOf(data).Kind()
+	}
+
 	var result *Result
 	if i.Options.recycleResult {
 		result = validatorPools.results.Borrow()
 	} else {
 		result = new(Result)
+	}
+
+	if data == nil && i.Options.acceptsNull(i.items.Extensions) {
+		result.Inc()
+
+		return result
 	}
 
 	path := i.path.item(index)
@@ -265,7 +274,11 @@ func (b *basicCommonValidator) Validate(data any) (res *Result) {
 
 	for _, enumValue := range b.Enum {
 		actualType := reflect.TypeOf(enumValue)
-		if actualType == nil { // Safeguard
+		if actualType == nil {
+			if data == nil {
+				return nil
+			}
+
 			continue
 		}
 
