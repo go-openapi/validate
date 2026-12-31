@@ -927,9 +927,12 @@ func TestSpec_ItemsAsName_Issue342(t *testing.T) {
 			"items": {"type": "array", "items": {"type": "string"}},
 			"Object": {
 				"type": "object",
-				"properties": {"items": {"type": "string"}},
-				"default": {"items": "value"},
-				"example": {"items": "value"}
+				"properties": {
+					"items": {"type": "string"},
+					"nested": {"type": "object", "properties": {"items": {"type": "string"}}}
+				},
+				"default": {"items": "value", "nested": {"items": "value"}},
+				"example": {"items": "value", "nested": {"items": "value"}}
 			}
 		}
 	}`

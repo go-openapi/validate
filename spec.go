@@ -156,7 +156,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	}()
 
 	// Swagger schema validator
-	schv := newSchemaValidator(s.schema, nil, rootPath(), s.KnownFormats, s.metaSchemaOptions())
+	schv := newSchemaValidator(s.schema, nil, rootPath(), s.KnownFormats, s.schemaOptions)
 	errs.Merge(schv.Validate(obj)) // error -
 	// There may be a point in continuing to try and determine more accurate errors
 	if !s.Options.ContinueOnErrors && errs.HasErrors() {
@@ -188,14 +188,19 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 		return errs, warnings // no point in continuing
 	}
 
+	// Defaults and examples are plain values, not schemas: the swagger rules about "type: array" and "items"
+	// do not apply to them.
+	valueOptions := *s.schemaOptions
+	SwaggerSchema(false)(&valueOptions)
+
 	// Values provided as default MUST validate their schema
-	df := &defaultValidator{SpecValidator: s, schemaOptions: s.schemaOptions}
+	df := &defaultValidator{SpecValidator: s, schemaOptions: &valueOptions}
 	errs.Merge(df.Validate())
 
 	// Values provided as examples MUST validate their schema
 	// Value provided as examples in a response without schema generate a warning
 	// Known limitations: examples in responses for mime type not application/json are ignored (warning)
-	ex := &exampleValidator{SpecValidator: s, schemaOptions: s.schemaOptions}
+	ex := &exampleValidator{SpecValidator: s, schemaOptions: &valueOptions}
 	errs.Merge(ex.Validate())
 
 	errs.Merge(s.validateNonEmptyPathParamNames())
@@ -214,15 +219,6 @@ func (s *SpecValidator) SetContinueOnErrors(c bool) {
 	s.Options.ContinueOnErrors = c
 }
 
-// metaSchemaOptions returns a copy of the options for Swagger meta-schema
-// validation. Defaults and examples must retain the original options.
-func (s *SpecValidator) metaSchemaOptions() *SchemaValidatorOptions {
-	opts := *s.schemaOptions
-	opts.validatingSpec = true
-
-	return &opts
-}
-
 // validateUnsupportedVersion checks a document whose swagger field is not 2.0 against the
 // meta-schema, and against nothing else.
 //
@@ -238,7 +234,7 @@ func (s *SpecValidator) validateUnsupportedVersion(sd *loads.Document, version s
 		return errs
 	}
 
-	schv := newSchemaValidator(s.schema, nil, rootPath(), s.KnownFormats, s.metaSchemaOptions())
+	schv := newSchemaValidator(s.schema, nil, rootPath(), s.KnownFormats, s.schemaOptions)
 	errs.Merge(schv.Validate(obj))
 
 	if !errs.HasErrors() {
@@ -741,7 +737,6 @@ func (s *SpecValidator) validateParameters() *Result {
 	res := validatorPools.results.Borrow()
 	rexGarbledPathSegment := mustCompileRegexp(`.*[{}\s]+.*`)
 	var paramSchema *spec.Schema // shared by all operations: the first validator built on it expands it
-	opts := s.metaSchemaOptions()
 	operations := s.expandedAnalyzer().Operations()
 	for _, method := range sortedKeys(operations) {
 		pi := operations[method]
@@ -789,7 +784,7 @@ func (s *SpecValidator) validateParameters() *Result {
 
 			for _, pr := range paramHelp.safeExpandedParamsFor(path, method, op.ID, res, s) {
 				// An expanded parameter must validate the Parameter schema (an unexpanded $ref always passes high-level schema validation)
-				schv := newSchemaValidator(paramSchema, s.schema, s.parameterPath(path, method, pr.In, pr.Name), s.KnownFormats, opts)
+				schv := newSchemaValidator(paramSchema, s.schema, s.parameterPath(path, method, pr.In, pr.Name), s.KnownFormats, s.schemaOptions)
 				var obj any
 				if err := jsonutils.FromDynamicJSON(pr, &obj); err != nil {
 					res.addErrorsAt(s.parameterPath(path, method, pr.In, pr.Name), err)

@@ -177,7 +177,7 @@ func (ex *exampleValidator) validateExampleInResponse(
 				exampleAt := responsePath(path, method, responseCodeAsStr).
 					child(swaggerExamples).
 					structuralChild(jsonMimeApplicationJSON)
-				res.MergeAsWarnings(s.validateValueAgainstSchema(response.Schema, exampleAt, example, s.schemaOptions))
+				res.MergeAsWarnings(s.validateValueAgainstSchema(response.Schema, exampleAt, example, ex.schemaOptions))
 			} else {
 				// Proposal for enhancement: validate other media types too
 				res.addWarningsAt(responsePath(path, method, responseCodeAsStr).child(swaggerExamples), examplesMimeNotSupportedMsg(operationID, responseName))
