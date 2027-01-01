@@ -4,6 +4,7 @@
 package validate
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/go-openapi/loads"
 	"github.com/go-openapi/strfmt"
+	"github.com/go-openapi/swag/loading"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -116,4 +118,28 @@ func TestValues_RelativeRef_HTTP(t *testing.T) {
 	doc, err := loads.Spec(server.URL + "/spec.json")
 	require.NoError(t, err)
 	assert.Empty(t, valueFindings(doc))
+}
+
+// A $ref to the spec resolves against the document in memory: the file is not read again.
+func TestSpecValidator_LoadsSpecOnce(t *testing.T) {
+	doc, err := loads.Spec(writeSpecFiles(t, `{
+  "swagger": "2.0", "info": {"title": "t", "version": "1"},
+  "definitions": {"Node": {"type": "object", "properties": {"next": {"$ref": "#/definitions/Node"}}, "default": {"next": {}}}},
+  "paths": {"/a": {"post": {
+    "operationId": "postA",
+    "parameters": [{"name": "b", "in": "body", "schema": {"$ref": "#/definitions/Node"}}],
+    "responses": {"200": {"description": "ok", "schema": {"$ref": "#/definitions/Node"}}}
+  }}}
+}`))
+	require.NoError(t, err)
+
+	var loaded []string
+	loader := func(path string, options ...loading.Option) (json.RawMessage, error) {
+		loaded = append(loaded, path)
+
+		return loading.LoadFromFileOrHTTP(path, options...)
+	}
+	res, _ := NewSpecValidator(doc.Schema(), strfmt.Default, WithPathLoader(loader)).Validate(doc)
+	assert.Empty(t, res.Errors)
+	assert.Empty(t, loaded)
 }
