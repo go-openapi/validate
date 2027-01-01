@@ -145,9 +145,7 @@ func (d *defaultValidator) validateDefaultInResponse(
 				}
 			}
 
-			if _, err := compileRegexp(h.Pattern); err != nil {
-				res.addErrorsAt(responseHeaderPath(path, method, responseCodeAsStr, nm), invalidPatternInHeaderMsg(operationID, nm, responseName, h.Pattern, err))
-			}
+			responseHelp.checkHeaderPattern(res, responseHeaderPath(path, method, responseCodeAsStr, nm), operationID, nm, responseName, h.Pattern, s)
 
 			// Headers don't have schema
 		}
@@ -188,7 +186,7 @@ func (d *defaultValidator) validateDefaultValueSchemaAgainstSchema(path pathSegm
 			}
 		}
 	}
-	if _, err := compileRegexp(schema.Pattern); err != nil {
+	if _, err := d.SpecValidator.regexpEngine.matcher(schema.Pattern); err != nil {
 		res.addErrorsAt(path, invalidPatternInMsg(path.dotted(), in, schema.Pattern))
 	}
 	if schema.AdditionalItems != nil && schema.AdditionalItems.Schema != nil {
@@ -231,7 +229,7 @@ func (d *defaultValidator) validateDefaultValueItemsAgainstSchema(path pathSegme
 		if items.Items != nil {
 			res.Merge(d.validateDefaultValueItemsAgainstSchema(path.item(0), in, root, items.Items))
 		}
-		if _, err := compileRegexp(items.Pattern); err != nil {
+		if _, err := d.SpecValidator.regexpEngine.matcher(items.Pattern); err != nil {
 			res.addErrorsAt(path, invalidPatternInMsg(path.dotted(), in, items.Pattern))
 		}
 	}

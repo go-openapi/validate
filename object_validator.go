@@ -242,7 +242,7 @@ func (o *objectValidator) validateNoAdditionalProperties(val map[string]any, res
 
 		matched := false
 		for pk := range o.PatternProperties {
-			re, err := compileRegexp(pk)
+			re, err := o.Options.regexpEngine.matcher(pk)
 			if err != nil {
 				continue
 			}
@@ -409,7 +409,7 @@ func (o *objectValidator) validatePatternProperty(key string, value any, result 
 	}()
 
 	for _, k := range sortedKeys(o.PatternProperties) {
-		re, err := compileRegexp(k)
+		re, err := o.Options.regexpEngine.matcher(k)
 		if err != nil {
 			continue
 		}

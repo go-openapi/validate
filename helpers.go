@@ -403,6 +403,15 @@ func (r *responseHelper) responseMsgVariants(
 	return responseName, responseCodeAsStr
 }
 
+// checkHeaderPattern adds an error if the pattern of a header is invalid.
+func (r *responseHelper) checkHeaderPattern(
+	res *Result, at pathSegments, operationID, header, responseName, pattern string, s *SpecValidator,
+) {
+	if _, err := s.regexpEngine.matcher(pattern); err != nil {
+		res.addErrorsAt(at, invalidPatternInHeaderMsg(operationID, header, responseName, pattern, err))
+	}
+}
+
 // checkAt runs a check on the value located at the given path, and returns its error, if any.
 //
 // Most checks succeed, and rendering a path allocates. The check runs with an empty path first,

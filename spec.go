@@ -58,6 +58,7 @@ type SpecValidator struct {
 	KnownFormats   strfmt.Registry
 	Options        Opts // validation options
 	schemaOptions  *SchemaValidatorOptions
+	regexpEngine   *RegexpEngine // for the patterns found in the document. Those of the meta-schema always use the standard library
 }
 
 // NewSpecValidator creates a new swagger spec validator instance.
@@ -78,6 +79,11 @@ func NewSpecValidator(schema *spec.Schema, formats strfmt.Registry, options ...O
 		o(schemaOptions)
 	}
 
+	engine := schemaOptions.regexpEngine
+	if engine == nil {
+		engine = NewRegexpEngine(nil) // releases the patterns of the document with the validator
+	}
+	schemaOptions.regexpEngine = nil // validating against the meta-schema always uses the standard library
 	meta := metaSchemaFor(schema)
 	schemaOptions.expansions = meta.expansions
 
@@ -86,6 +92,7 @@ func NewSpecValidator(schema *spec.Schema, formats strfmt.Registry, options ...O
 		KnownFormats:  formats,
 		Options:       defaultOpts,
 		schemaOptions: schemaOptions,
+		regexpEngine:  engine,
 	}
 }
 
@@ -197,6 +204,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	SwaggerSchema(false)(&valueOptions)
 	valueOptions.nullableExtensions = s.schemaOptions.isSwagger()
 	valueOptions.specPath = s.spec.SpecFilePath()
+	valueOptions.regexpEngine = s.regexpEngine
 	valueOptions.expansions = new(expansionCache) // the root schema is the document, not the meta-schema
 
 	// Values provided as default MUST validate their schema
@@ -489,7 +497,7 @@ func (s *SpecValidator) validateSchemaItems(schema spec.Schema, at pathSegments,
 
 	if schema.Items.Schema != nil {
 		schema = *schema.Items.Schema
-		if _, err := compileRegexp(schema.Pattern); err != nil {
+		if _, err := s.regexpEngine.matcher(schema.Pattern); err != nil {
 			res.addErrorsAt(at, invalidItemsPatternMsg(prefix, opID, schema.Pattern))
 		}
 
@@ -689,7 +697,7 @@ func (s *SpecValidator) validateRequiredProperties(
 	// NOTE: patternProperties are not supported in swagger. Even though, we continue validation here
 	// We check all defined patterns: if one regexp is invalid, croaks an error
 	for _, pp := range sortedKeys(v.PatternProperties) {
-		re, err := compileRegexp(pp)
+		re, err := s.regexpEngine.matcher(pp)
 		if err != nil {
 			res.addErrorsAt(schemaAt, invalidPatternMsg(pp, in))
 		} else if re.MatchString(path) {
@@ -802,7 +810,7 @@ func (s *SpecValidator) validateParameters() *Result {
 				res.Merge(schv.Validate(obj))
 
 				// Validate pattern regexp for parameters with a Pattern property
-				if _, err := compileRegexp(pr.Pattern); err != nil {
+				if _, err := s.regexpEngine.matcher(pr.Pattern); err != nil {
 					res.addErrorsAt(s.parameterPath(path, method, pr.In, pr.Name), invalidPatternInParamMsg(op.ID, pr.Name, pr.Pattern))
 				}
 

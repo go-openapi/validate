@@ -22,6 +22,8 @@ type SchemaValidatorOptions struct {
 	specPath                      string // the location of the root schema, when it is a spec: relative $ref are resolved from there
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
+	regexpEngine *RegexpEngine // nil for the standard library
+
 	// expansions holds the schemas already expanded. All the validators that share it have the same root schema.
 	expansions *expansionCache
 
@@ -121,6 +123,7 @@ func (svo SchemaValidatorOptions) Options() []Option {
 		WithSkipSchemataResult(svo.skipSchemataResult),
 		WithApplyDefaults(svo.applyDefaults),
 		WithPathLoader(svo.pathLoaderWithOptions),
+		WithRegexpEngine(svo.regexpEngine),
 	}
 }
 

@@ -1088,7 +1088,7 @@ func (s *stringValidator) Validate(val any) *Result {
 
 	if s.Pattern != "" {
 		if err := checkAt(s.Path, func(path string) *errors.Validation {
-			return Pattern(path, s.In, data, s.Pattern)
+			return s.Options.regexpEngine.validate(path, s.In, data, s.Pattern)
 		}); err != nil {
 			return errorHelp.sErrAt(s.Path, err, s.Options.recycleResult)
 		}

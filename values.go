@@ -215,16 +215,11 @@ func RequiredNumber(path, in string, data float64) *errors.Validation {
 	return nil
 }
 
-// Pattern validates a string against a regular expression.
+// Pattern validates a string against a regular expression of the standard library.
+//
+// It keeps the compiled pattern until the program ends. When the pattern is known in advance, prefer [regexp.MustCompile].
 func Pattern(path, in, data, pattern string) *errors.Validation {
-	re, err := compileRegexp(pattern)
-	if err != nil {
-		return errors.FailedPattern(path, in, fmt.Sprintf("%s, but pattern is invalid: %s", pattern, err.Error()), data)
-	}
-	if !re.MatchString(data) {
-		return errors.FailedPattern(path, in, pattern, data)
-	}
-	return nil
+	return (*RegexpEngine)(nil).validate(path, in, data, pattern)
 }
 
 // MaximumInt validates if a number is smaller than a given maximum.
