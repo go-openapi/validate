@@ -42,6 +42,7 @@ func TestSchemaOptions(t *testing.T) {
 			recycleValidators:             true,
 			recycleResult:                 true,
 			skipSchemataResult:            true,
+			applyDefaults:                 true,
 		}
 		setters := opts.Options()
 

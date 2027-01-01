@@ -268,14 +268,14 @@ definitions:
     default:
       - 
         - a: 'a'
-        - b: 'b'
+          b: 'b'
       - 
         - a: 'c'
-        - b: 'd'
+          b: 'd'
     example:
       - 
         #- a: 'a'              #<-- error
         - b: 'b'
       - 
         - a: 'c'
-        - b: 'd'
+          b: 'd'

@@ -17,6 +17,7 @@ type SchemaValidatorOptions struct {
 	recycleValidators             bool
 	recycleResult                 bool
 	skipSchemataResult            bool
+	applyDefaults                 bool   // a missing property with a default counts as present
 	nullableExtensions            bool   // accept null next to "x-nullable: true" or "x-isnullable: true"
 	specPath                      string // the location of the root schema, when it is a spec: relative $ref are resolved from there
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
@@ -79,6 +80,19 @@ func WithSkipSchemataResult(enable bool) Option {
 	}
 }
 
+// WithApplyDefaults prepares a validation [Result] for the ApplyDefaults function of package post.
+//
+// When enabled, a missing property with a default value counts as present: it is not an error if this property
+// is required. The schema of the property is added to [Result.FieldSchemata], unless [WithSkipSchemataResult] is set.
+//
+// This is disabled by default: neither JSON Schema draft 4 nor Swagger 2.0 accepts a default value in place of
+// a required property.
+func WithApplyDefaults(enable bool) Option {
+	return func(svo *SchemaValidatorOptions) {
+		svo.applyDefaults = enable
+	}
+}
+
 // WithPathLoader injects the document loader used to resolve remote and relative $ref while
 // validating a schema or specification. It matches the option-aware loader signature of
 // github.com/go-openapi/swag/loading (and go-openapi/loads).
@@ -104,6 +118,7 @@ func (svo SchemaValidatorOptions) Options() []Option {
 		WithRecycleValidators(svo.recycleValidators),
 		withRecycleResults(svo.recycleResult),
 		WithSkipSchemataResult(svo.skipSchemataResult),
+		WithApplyDefaults(svo.applyDefaults),
 		WithPathLoader(svo.pathLoaderWithOptions),
 	}
 }

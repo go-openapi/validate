@@ -22,7 +22,7 @@ func TestDefaulter(t *testing.T) {
 	schema, err := defaulterFixture()
 	require.NoError(t, err)
 
-	validator := validate.NewSchemaValidator(schema, nil, "", strfmt.Default)
+	validator := validate.NewSchemaValidator(schema, nil, "", strfmt.Default, validate.WithApplyDefaults(true))
 	x := defaulterFixtureInput()
 	t.Logf("Before: %v", x)
 
@@ -60,7 +60,7 @@ func TestDefaulterSimple(t *testing.T) {
 			},
 		},
 	}
-	validator := validate.NewSchemaValidator(&schema, nil, "", strfmt.Default)
+	validator := validate.NewSchemaValidator(&schema, nil, "", strfmt.Default, validate.WithApplyDefaults(true))
 	x := make(map[string]any)
 	t.Logf("Before: %v", x)
 	r := validator.Validate(x)
@@ -74,6 +74,18 @@ func TestDefaulterSimple(t *testing.T) {
 	}`)
 }
 
+func TestDefaulter_Disabled(t *testing.T) {
+	schema, err := defaulterFixture()
+	require.NoError(t, err)
+
+	x := defaulterFixtureInput()
+	r := validate.NewSchemaValidator(schema, nil, "", strfmt.Default).Validate(x)
+	assert.TrueT(t, r.HasErrors()) // int and str are required
+
+	ApplyDefaults(r)
+	assert.Equal(t, defaulterFixtureInput(), x)
+}
+
 func BenchmarkDefaulting(b *testing.B) {
 	b.ReportAllocs()
 
@@ -81,7 +93,7 @@ func BenchmarkDefaulting(b *testing.B) {
 	require.NoError(b, err)
 
 	for b.Loop() {
-		validator := validate.NewSchemaValidator(schema, nil, "", strfmt.Default)
+		validator := validate.NewSchemaValidator(schema, nil, "", strfmt.Default, validate.WithApplyDefaults(true))
 		x := defaulterFixtureInput()
 		r := validator.Validate(x)
 		assert.FalseTf(b, r.HasErrors(), "unexpected validation error: %v", r.AsError())

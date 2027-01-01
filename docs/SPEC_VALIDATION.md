@@ -139,6 +139,9 @@ Each message below comes with a second message that names the failing constraint
 | `DefaultValueInDoesNotValidateError` | error | a `default` in a response schema fails | `in operation "listPets", default value in response 200 does not validate its schema` |
 | `RequiredHasDefaultWarning` | warning | a parameter that is not `in: body` has both `required: true` and a `default` | `limit in query has a default value and is required as parameter` |
 
+A required property must be present, even when it has a `default`: `default: {}` fails for a schema with such a property.
+The same goes for an example or an enum value.
+
 A `default` inside a definition fails with the constraint message only. The path lists property names without
 `properties`, as in `definitions.Pet.owner.age.default in body should be less than or equal to 5`.
 

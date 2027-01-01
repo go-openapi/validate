@@ -145,14 +145,14 @@ definitions:
     default:
       - 
         - a: 'a'
-        - b: 'b'
+          b: 'b'
       - 
         - a: 'c'
-        - b: 'd'
+          b: 'd'
     example:
       - 
         - a: 'a'
-        - b: 'b'
+          b: 'b'
       - 
         - a: 'c'
-        - b: 'd'
+          b: 'd'
