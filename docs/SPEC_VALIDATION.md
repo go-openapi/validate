@@ -321,6 +321,7 @@ Beyond the rules marked "not checked" above:
 * Response `examples` under any key other than `application/json`, including `application/json; charset=utf-8`.
 * Patterns are compiled with Go `regexp`. A valid ECMA pattern that Go does not support, such as a lookbehind,
   fails as an invalid pattern.
+  Use [WithRegexpEngine][regexp-engine] to compile patterns with another library.
 * Numbers beyond `math.MaxFloat64`.
 
 ## Known issues
@@ -349,5 +350,6 @@ These are defects in the current release, listed so that a reader can tell a def
 [set-continue]: https://pkg.go.dev/github.com/go-openapi/validate#SetContinueOnErrors
 [spec-schema]: https://github.com/go-openapi/spec/blob/master/schemas/v2/schema.json
 [invalid-enum-value]: https://pkg.go.dev/github.com/go-openapi/validate#InvalidEnumValue
+[regexp-engine]: https://pkg.go.dev/github.com/go-openapi/validate#WithRegexpEngine
 [swagger-schema]: https://pkg.go.dev/github.com/go-openapi/validate#SwaggerSchema
 [swagger-spec]: https://github.com/OAI/OpenAPI-Specification/blob/main/versions/2.0.md
