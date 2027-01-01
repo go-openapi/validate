@@ -156,7 +156,7 @@ func prepareSchema(schema *spec.Schema, rootSchema any, opts *SchemaValidatorOpt
 	}
 
 	if schema.ID != "" || schema.Ref.String() != "" || schema.Ref.IsRoot() {
-		err := spec.ExpandSchemaWithOptions(schema, rootSchema, nil, opts.expandOptions(""))
+		err := spec.ExpandSchemaWithOptions(schema, rootSchema, nil, opts.expandOptions(opts.specPath))
 		if err != nil {
 			msg := invalidSchemaProvidedMsg(err).Error()
 			panic(msg)

@@ -17,7 +17,8 @@ type SchemaValidatorOptions struct {
 	recycleValidators             bool
 	recycleResult                 bool
 	skipSchemataResult            bool
-	nullableExtensions            bool // accept null next to "x-nullable: true" or "x-isnullable: true"
+	nullableExtensions            bool   // accept null next to "x-nullable: true" or "x-isnullable: true"
+	specPath                      string // the location of the root schema, when it is a spec: relative $ref are resolved from there
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
 	// ownSchemata tells the validators that the schemata they walk are theirs to rewrite.
@@ -108,9 +109,9 @@ func (svo SchemaValidatorOptions) Options() []Option {
 }
 
 // expandOptions builds the spec expand options for schema/$ref expansion during validation,
-// carrying the injected loader (when set) so resolution can be confined. relativeBase is used for
-// base-path-relative resolution; it is ignored by [spec.ExpandSchemaWithOptions], which derives the
-// base from the root.
+// carrying the injected loader (when set) so resolution can be confined. relativeBase is the location
+// of the root document, from which relative $ref are resolved. If empty, they are resolved from the
+// current directory.
 func (svo *SchemaValidatorOptions) expandOptions(relativeBase string) *spec.ExpandOptions {
 	return &spec.ExpandOptions{
 		RelativeBase:          relativeBase,

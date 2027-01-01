@@ -12,8 +12,8 @@ github.com/go-openapi/jsonreference v1.0.5 h1:r190BnYvBkHLoBXLZYe/co6QWw3N/epRhX
 github.com/go-openapi/jsonreference v1.0.5/go.mod h1:GCGu7KK7a0fchdTZxCQh+6AwUNwKzV2AHNsPhRCM7Cg=
 github.com/go-openapi/loads v0.27.1 h1:rSPRK4IK2iWtVgWrVKaKvCrO75UXmabn+rwmGuX+fdQ=
 github.com/go-openapi/loads v0.27.1/go.mod h1:IGXsBKA6kq7hK76TWdk7pdEKelnEqDFyRmz7HG+E8PM=
-github.com/go-openapi/spec v1.0.5 h1:VNTFFFgEGUVbb/mQzDGdiV0e7pOqO4SybNsxm9lz8uE=
-github.com/go-openapi/spec v1.0.5/go.mod h1:xnMSvnLW5dBDxvKpT1O+2Cna7nbMwQb+DKqb+EluNNA=
+github.com/go-openapi/spec v1.0.6 h1:xZM3TJ7kJpJo7aBnmTXBxtZlYP17mMjF5Z24J76lxlo=
+github.com/go-openapi/spec v1.0.6/go.mod h1:xnMSvnLW5dBDxvKpT1O+2Cna7nbMwQb+DKqb+EluNNA=
 github.com/go-openapi/strfmt v0.29.0 h1:RnuBRtdO1cj36fH4qhBNv8p/iUv2/FJgXoHLp0e0s1Y=
 github.com/go-openapi/strfmt v0.29.0/go.mod h1:OE1cZb6IPsNVnOkbERXBpIVWSSpIAxfcAVNFY09egu0=
 github.com/go-openapi/swag/conv v0.31.0 h1:QLGtOhf92pJIiKinVcHLiXJlDCxuXM+5tKxzyYmRwCw=

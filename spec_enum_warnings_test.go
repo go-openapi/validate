@@ -220,20 +220,23 @@ func TestValidateEnumValues_InvalidEnumValue(t *testing.T) {
 	}
 }
 
-// A schema that can't be built is skipped: here, "models.json" is resolved from the current directory.
+// A relative $ref is resolved from the directory of the spec. A schema with a $ref that can't be loaded is skipped.
 func TestValidateEnumValues_RemoteRef(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "models.json"),
 		[]byte(`{"definitions": {"Remote": {"type": "string"}}}`), 0o600))
 	specFile := filepath.Join(dir, "swagger.json")
 	require.NoError(t, os.WriteFile(specFile, []byte(enumDoc(`{
-		"D": {"type": "array", "items": {"$ref": "models.json#/definitions/Remote"}, "enum": [["a"], [1]]}
+		"D": {"type": "array", "items": {"$ref": "models.json#/definitions/Remote"}, "enum": [["a"], [1]]},
+		"E": {"type": "array", "items": {"$ref": "missing.json#/definitions/Remote"}, "enum": [[1]]}
 	}`)), 0o600))
 
 	doc, err := loads.Spec(specFile)
 	require.NoError(t, err)
 
-	got, res := enumWarnings(t, doc)
-	assert.Empty(t, res.Errors)
-	assert.Empty(t, got)
+	got, _ := enumWarnings(t, doc)
+	assert.Equal(t, map[string]string{
+		"/definitions/D/enum/1": `enum value [1] in definitions.D does not validate its schema: ` +
+			`definitions.D.enum.1.0 in body must be of type string: "number"`,
+	}, got)
 }
