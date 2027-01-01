@@ -144,3 +144,29 @@ func assertDubiousNames(t *testing.T, located []Located) {
 		}
 	}
 }
+
+// A parameter that can't be resolved does not change the index of the next ones.
+func TestValidateDubiousNames_BrokenParameter(t *testing.T) {
+	doc := loadEnumDoc(t, `{
+  "swagger": "2.0", "info": {"title": "t", "version": "1"},
+  "paths": {"/a": {"get": {
+    "operationId": "getA",
+    "parameters": [
+      {"$ref": "#/parameters/missing"},
+      {"name": "a\nb", "in": "query", "type": "string"},
+      {"name": "c\nd", "in": "query", "type": "string"}
+    ],
+    "responses": {"200": {"description": "ok"}}
+  }}}
+}`)
+	validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+	validator.SetContinueOnErrors(true)
+	res, _ := validator.Validate(doc)
+
+	got := make(map[string]string)
+	for _, warning := range res.LocatedWarnings() {
+		got[warning.Pointer] = warning.Err.Error()
+	}
+	assert.Contains(t, got["/paths/~1a/get/parameters/1/name"], `"a\nb"`)
+	assert.Contains(t, got["/paths/~1a/get/parameters/2/name"], `"c\nd"`)
+}

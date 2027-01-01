@@ -138,9 +138,7 @@ func (s *SpecValidator) simpleTypeEnums() map[string]struct{} {
 //
 // A value always matches its own enum, and comparing each value with all the others takes quadratic time.
 //
-// It reads the document as authored. The parameters of the decoded [spec.Swagger] can't be trusted here:
-// when a $ref does not resolve, paramHelper.safeExpandedParamsFor drops the parameters it can't expand,
-// and the indexes of the others change.
+// It reads the document as authored: [analysis.Spec] locates enums by JSON pointer.
 //
 // It returns nil when the location holds nothing that decodes as a schema. The meta-schema reports this document.
 func (s *SpecValidator) declaredSchema(location string, isSimple bool) *spec.Schema {

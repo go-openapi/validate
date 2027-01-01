@@ -291,8 +291,14 @@ func (h *paramHelper) safeExpandedParamsFor(path, method, operationID string, re
 			resolvedParams = append(resolvedParams, *resolvedParam)
 		}
 	}
-	// remove params with invalid expansion from Slice
+	// The analyzer reads the parameters from the operation: remove those that can't be expanded.
+	// When the expansion of the spec has failed, this operation belongs to the document:
+	// put its parameters back, since the next checks locate them by index.
+	declared := operation.Parameters
 	operation.Parameters = resolvedParams
+	defer func() {
+		operation.Parameters = declared
+	}()
 
 	// the analyzer keys parameters by name and location: walk those keys in
 	// order, so that findings about an operation's parameters come out the
