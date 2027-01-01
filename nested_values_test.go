@@ -78,8 +78,7 @@ func TestNestedValues_RepeatedNames(t *testing.T) {
 // TestNestedValues_RecursiveDefinition checks that validating the default and the example of
 // a recursive definition ends, and reports each invalid value once per place it is declared.
 //
-// Validating a value expands the $ref of its schema in place. The walk must not enter
-// what that expansion adds.
+// Validating a value expands the $ref of its schema. The walk must not enter what that expansion adds.
 func TestNestedValues_RecursiveDefinition(t *testing.T) {
 	t.Parallel()
 

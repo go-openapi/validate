@@ -77,6 +77,7 @@ func NewSpecValidator(schema *spec.Schema, formats strfmt.Registry, options ...O
 	}, options...) {
 		o(schemaOptions)
 	}
+	schemaOptions.expansions = new(expansionCache)
 
 	return &SpecValidator{
 		schema:        schema,
@@ -194,6 +195,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	SwaggerSchema(false)(&valueOptions)
 	valueOptions.nullableExtensions = s.schemaOptions.isSwagger()
 	valueOptions.specPath = s.spec.SpecFilePath()
+	valueOptions.expansions = new(expansionCache) // the root schema is the document, not the meta-schema
 
 	// Values provided as default MUST validate their schema
 	df := &defaultValidator{SpecValidator: s, schemaOptions: &valueOptions}
@@ -782,7 +784,7 @@ func (s *SpecValidator) validateParameters() *Result {
 			res.Merge(s.checkUniqueParams(path, method, op))
 
 			if paramSchema == nil {
-				paramSchema = s.cloneParameterSchema()
+				paramSchema = s.parameterSchema()
 			}
 
 			for _, pr := range paramHelp.safeExpandedParamsFor(path, method, op.ID, res, s) {
@@ -961,21 +963,14 @@ func (s *SpecValidator) expandedAnalyzer() *analysis.Spec {
 	return s.analyzer
 }
 
-// cloneParameterSchema returns a copy of the schema which describes a parameter in the swagger specification.
-//
-// Validators expand the schema they are given in place. The copy keeps s.schema unchanged.
-func (s *SpecValidator) cloneParameterSchema() *spec.Schema {
-	origSchema, ok := s.schema.Definitions["parameter"]
+// parameterSchema returns the schema which describes a parameter in the swagger specification.
+func (s *SpecValidator) parameterSchema() *spec.Schema {
+	schema, ok := s.schema.Definitions["parameter"]
 	if !ok {
 		panic("unexpected swagger schema: missing #/definitions/parameter")
 	}
 
-	paramSchema, err := deepCloneSchema(origSchema)
-	if err != nil {
-		panic(fmt.Errorf("can't clone schema: %w", err))
-	}
-
-	return &paramSchema
+	return &schema
 }
 
 // deepCloneSchema returns a copy of src that shares nothing with it.

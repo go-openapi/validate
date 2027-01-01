@@ -22,13 +22,14 @@ type SchemaValidatorOptions struct {
 	specPath                      string // the location of the root schema, when it is a spec: relative $ref are resolved from there
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
-	// ownSchemata tells the validators that the schemata they walk are theirs to rewrite.
+	// expansions holds the schemas already expanded. All the validators that share it have the same root schema.
+	expansions *expansionCache
+
+	// ownSchemata tells that the schemata to walk are already a copy of what the caller holds.
 	//
-	// Validation expands every schema carrying a $ref or an id, and expansion rewrites what it is
-	// given. The copy that makes this safe is taken once, at the entry point - the whole document
-	// in [SpecValidator.Validate], the single schema in [NewSchemaValidator] - because a copy per
-	// schema multiplies with the recursion, and because parameters, path items and responses
-	// expand too, not only schemata.
+	// The copy is taken once, at the entry point: the whole document in [SpecValidator.Validate],
+	// the single schema in [NewSchemaValidator]. [SpecValidator] expands the parameters and the
+	// responses of its copy in place.
 	ownSchemata bool
 }
 
