@@ -5,6 +5,7 @@ package validate
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -61,6 +62,74 @@ func Benchmark_AgainstSchemaArray(b *testing.B) {
 	b.ReportAllocs()
 
 	for b.Loop() {
+		if err := AgainstSchema(schema, data, strfmt.Default); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// Benchmark_PetstoreSpec validates a small spec, loaded again before each validation.
+func Benchmark_PetstoreSpec(b *testing.B) {
+	fp := filepath.Join("testdata", "petstore", "swagger.json")
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		b.StopTimer()
+		doc, err := loads.Spec(fp)
+		require.NoError(b, err)
+		b.StartTimer()
+
+		validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+		validator.Options.SkipSchemataResult = true
+		res, _ := validator.Validate(doc)
+		if res == nil || !res.IsValid() {
+			b.FailNow()
+		}
+	}
+}
+
+// Benchmark_AgainstSchemaRecursive validates nested objects against 5 definitions that all refer to one another.
+func Benchmark_AgainstSchemaRecursive(b *testing.B) {
+	const (
+		definitions = 5
+		depth       = 4
+	)
+
+	newSchema := func() *spec.Schema {
+		schema := new(spec.Schema).Typed("object", "")
+		schema.Definitions = make(spec.Definitions, definitions)
+		for i := range definitions {
+			definition := new(spec.Schema).Typed("object", "")
+			for j := range definitions {
+				definition.SetProperty(fmt.Sprintf("p%d", j), *spec.RefSchema(fmt.Sprintf("#/definitions/D%d", j)))
+			}
+			schema.Definitions[fmt.Sprintf("D%d", i)] = *definition
+		}
+
+		return schema.SetProperty("root", *spec.RefSchema("#/definitions/D0"))
+	}
+
+	var nested func(int) map[string]any
+	nested = func(level int) map[string]any {
+		object := make(map[string]any, definitions)
+		if level > 0 {
+			for i := range definitions {
+				object[fmt.Sprintf("p%d", i)] = nested(level - 1)
+			}
+		}
+
+		return object
+	}
+	data := map[string]any{"root": nested(depth)}
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		b.StopTimer()
+		schema := newSchema()
+		b.StartTimer()
+
 		if err := AgainstSchema(schema, data, strfmt.Default); err != nil {
 			b.Fatal(err)
 		}

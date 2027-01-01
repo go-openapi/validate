@@ -127,3 +127,36 @@ func TestSpecValidator_Concurrent(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEqT(t, string(before), string(after))
 }
+
+// The definitions next to a $ref at the root are still needed to resolve a recursive $ref in the data.
+func TestAgainstSchema_RecursiveRootRef(t *testing.T) {
+	const jazon = `{
+		"$ref": "#/definitions/Folder",
+		"definitions": {
+			"Folder": {
+				"type": "object",
+				"properties": {
+					"name": {"type": "string"},
+					"folders": {"type": "array", "items": {"$ref": "#/definitions/Folder"}}
+				}
+			}
+		}
+	}`
+	schema := new(spec.Schema)
+	require.NoError(t, json.Unmarshal([]byte(jazon), schema))
+
+	nested := func(name any) any {
+		return map[string]any{"folders": []any{map[string]any{"folders": []any{map[string]any{"name": name}}}}}
+	}
+
+	require.NoError(t, AgainstSchema(schema, nested("x"), strfmt.Default))
+
+	err := AgainstSchema(schema, nested(1), strfmt.Default)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "folders.0.folders.0.name")
+
+	// the schema of the caller is not modified
+	after, err := json.Marshal(schema)
+	require.NoError(t, err)
+	assert.JSONEqT(t, jazon, string(after))
+}
