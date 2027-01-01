@@ -102,12 +102,13 @@ func (s *schemaSliceValidator) Validate(data any) *Result {
 			result.mergeForSlice(val, i, validator.Validate(val.Index(i).Interface()))
 		}
 	}
-	if s.AdditionalItems != nil && itemsSize < size {
-		if s.Items != nil && len(s.Items.Schemas) > 0 && !s.AdditionalItems.Allows {
+	// additionalItems only applies after a tuple: it is ignored if items is missing, or is a single schema
+	if s.AdditionalItems != nil && itemsSize > 0 && itemsSize < size {
+		if !s.AdditionalItems.Allows {
 			result.addErrorsAt(s.Path, arrayDoesNotAllowAdditionalItemsMsg())
 		}
 		if s.AdditionalItems.Schema != nil {
-			for i := itemsSize; i < size-itemsSize+1; i++ {
+			for i := itemsSize; i < size; i++ {
 				validator := newSchemaValidatorAt(s.AdditionalItems.Schema, s.Root, s.Path, indexToken(i, ""), s.KnownFormats, s.Options)
 				result.mergeForSlice(val, i, validator.Validate(val.Index(i).Interface()))
 			}
