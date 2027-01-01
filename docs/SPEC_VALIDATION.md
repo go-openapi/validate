@@ -180,8 +180,7 @@ The following cases are limits of this check:
 
 * An integer beyond 2^53 gives a warning, even when it fits an `int64`: `go-openapi/spec` decodes numbers as `float64`.
 * A value too large for `int32` gives no warning.
-* A schema with a `$ref` that can't be loaded is skipped. A relative `$ref` to another file is resolved from the current
-  directory, not from the directory of the spec.
+* A schema with a `$ref` that can't be loaded is skipped.
 
 ## Null values
 
