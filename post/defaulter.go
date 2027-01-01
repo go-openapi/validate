@@ -23,6 +23,9 @@ import (
 
 // ApplyDefaults applies defaults to the underlying data of the result. The data must be a JSON
 // struct as returned by [json.Unmarshal].
+//
+// The result must come from a validator built with [validate.NewSchemaValidator] and the option
+// [validate.WithApplyDefaults]. Without this option, ApplyDefaults does nothing.
 func ApplyDefaults(r *validate.Result) {
 	fieldSchemata := r.FieldSchemata()
 	for key, schemata := range fieldSchemata {

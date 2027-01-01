@@ -179,6 +179,24 @@ fixture-additional-items-invalid-values.yaml:
     - message: '200.default.3.z in body must be of type number: "string"'
       withContinueOnErrors: true
       isRegexp: false
+    - message: 'definitions.itemsSchema3.items.default.0.b in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.parameters.addItems.items.4.items.default.0.b in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.200.items.4.items.default.0.b in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.default.items.4.items.default.0.b in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad2.get.parameters.addItems.items.4.items.default.0.b in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad3.get.parameters.addItems.items.4.items.default.0.b in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
   expectedWarnings:
     - message: 'in operation "getGoodOp", example value in response 200 does not validate its schema'
       withContinueOnErrors: true
@@ -217,6 +235,39 @@ fixture-additional-items-invalid-values.yaml:
       withContinueOnErrors: true
       isRegexp: false
     - message: 'paths./servers/getBad1.get.responses.200.examples.3.z in body must be of type number: "boolean"'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'definitions.itemsSchema3.example.0.0.a in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.parameters.addItems.example.2.x in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.parameters.addItems.items.4.example.0.0.a in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.200.example.2.x in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.200.examples.2.x in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.200.items.4.example.0.0.a in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.default.example.2.x in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.default.examples.2.x in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad1.get.responses.default.items.4.example.0.0.a in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad2.get.parameters.addItems.items.4.example.0.0.a in body is required'
+      withContinueOnErrors: true
+      isRegexp: false
+    - message: 'paths./servers/getBad3.get.parameters.addItems.items.4.example.0.0.a in body is required'
       withContinueOnErrors: true
       isRegexp: false
 fixture-no-response.yaml:

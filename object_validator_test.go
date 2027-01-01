@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/go-openapi/spec"
+	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/testify/v2/assert"
 	"github.com/go-openapi/testify/v2/require"
 )
@@ -316,20 +317,36 @@ func TestObjectValidatorWithDefault(t *testing.T) {
 		additionalProperties *spec.SchemaOrBool, patternProperties spec.SchemaProperties,
 		root interface{}, formats strfmt.Registry, opts *SchemaValidatorOptions) *objectValidator {
 	*/
-	t.Run("should accept required populated with a default", func(t *testing.T) {
-		s := newObjectValidator(newPathSegments("test"), "body", nil, nil,
-			[]string{wantedProp},
-			spec.SchemaProperties{
-				wantedProp: spec.Schema{
-					SchemaProps: spec.SchemaProps{
-						Default: "default_value",
-					},
-				},
-			},
-			nil, nil,
-			nil, nil, nil)
+	schema := spec.SchemaProperties{
+		wantedProp: spec.Schema{SchemaProps: spec.SchemaProps{Default: "default_value"}},
+	}
+
+	t.Run("should reject a missing required property with a default", func(t *testing.T) {
+		s := newObjectValidator(newPathSegments("test"), "body", nil, nil, []string{wantedProp}, schema, nil, nil, nil, nil, nil)
+		res := s.Validate(nil)
+		require.NotNil(t, res)
+		require.Len(t, res.Errors, 1)
+		require.ErrorContains(t, res.Errors[0], "test.wanted in body is required")
+	})
+
+	t.Run("should accept it with WithApplyDefaults", func(t *testing.T) {
+		opts := new(SchemaValidatorOptions)
+		WithApplyDefaults(true)(opts)
+		s := newObjectValidator(newPathSegments("test"), "body", nil, nil, []string{wantedProp}, schema, nil, nil, nil, nil, opts)
 		res := s.Validate(nil)
 		require.NotNil(t, res)
 		require.Empty(t, res.Errors)
 	})
+}
+
+func TestAgainstSchema_RequiredWithDefault(t *testing.T) {
+	schema := new(spec.Schema)
+	require.NoError(t, schema.UnmarshalJSON([]byte(
+		`{"type": "object", "required": ["p"], "properties": {"p": {"type": "string", "default": "x"}}}`)))
+
+	for _, swagger := range []bool{false, true} {
+		require.Error(t, AgainstSchema(schema, map[string]any{}, strfmt.Default, SwaggerSchema(swagger)))
+		require.NoError(t, AgainstSchema(schema, map[string]any{}, strfmt.Default, SwaggerSchema(swagger), WithApplyDefaults(true)))
+		require.NoError(t, AgainstSchema(schema, map[string]any{"p": "y"}, strfmt.Default, SwaggerSchema(swagger)))
+	}
 }
