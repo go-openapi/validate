@@ -66,9 +66,9 @@ func NewSchemaValidator(schema *spec.Schema, rootSchema any, root string, format
 	for _, o := range options {
 		o(opts)
 	}
+	opts.expansions = new(expansionCache)
 
-	// the caller still owns this schema, and validation expands what it walks: work on a copy,
-	// once, here - every validator below this one is then free to expand in place
+	// the caller still owns this schema and may change it: work on a copy
 	if !opts.ownSchemata && schema != nil {
 		cloned, err := deepCloneSchema(*schema)
 		if err != nil {
@@ -118,7 +118,7 @@ func newSchemaValidatorAt(
 		return nil
 	}
 
-	rootSchema, opts = prepareSchema(schema, rootSchema, opts)
+	schema, rootSchema, opts = prepareSchema(schema, rootSchema, opts)
 	s := allocSchemaValidator(opts)
 	s.node = pathNode{pathToken: parent.inherit(step), parent: parent.tail}
 	s.init(schema, rootSchema, pathSegments{tail: &s.node}, formats, opts, nil)
@@ -136,17 +136,17 @@ func newSchemaValidatorWithBudget(
 		return nil
 	}
 
-	rootSchema, opts = prepareSchema(schema, rootSchema, opts)
+	schema, rootSchema, opts = prepareSchema(schema, rootSchema, opts)
 	s := allocSchemaValidator(opts)
 	s.init(schema, rootSchema, root, formats, opts, budget)
 
 	return s
 }
 
-// prepareSchema expands the $ref of schema in place, and returns the defaults for a nil root schema and nil options.
+// prepareSchema returns the schema with its $ref expanded, and the defaults for a nil root schema and nil options.
 //
 // Panics if the schema can't be expanded.
-func prepareSchema(schema *spec.Schema, rootSchema any, opts *SchemaValidatorOptions) (any, *SchemaValidatorOptions) {
+func prepareSchema(schema *spec.Schema, rootSchema any, opts *SchemaValidatorOptions) (*spec.Schema, any, *SchemaValidatorOptions) {
 	if rootSchema == nil {
 		rootSchema = schema
 	}
@@ -156,14 +156,15 @@ func prepareSchema(schema *spec.Schema, rootSchema any, opts *SchemaValidatorOpt
 	}
 
 	if schema.ID != "" || schema.Ref.String() != "" || schema.Ref.IsRoot() {
-		err := spec.ExpandSchemaWithOptions(schema, rootSchema, nil, opts.expandOptions(opts.specPath))
+		expanded, err := opts.expansions.expand(schema, rootSchema, opts)
 		if err != nil {
 			msg := invalidSchemaProvidedMsg(err).Error()
 			panic(msg)
 		}
+		schema = expanded
 	}
 
-	return rootSchema, opts
+	return schema, rootSchema, opts
 }
 
 func allocSchemaValidator(opts *SchemaValidatorOptions) *SchemaValidator {

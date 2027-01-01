@@ -211,8 +211,6 @@ func (d *defaultValidator) validateDefaultValueSchemaAgainstSchema(path pathSegm
 			res.Merge(d.validateDefaultValueSchemaAgainstSchema(path.child(jsonAllOf).item(i), in, &aoSch)) //#nosec
 		}
 	}
-	// Keep this last: validating the default expands the $ref found in schema in place.
-	// On a recursive schema, a walk entering what was just expanded would never end.
 	if schema.Default != nil {
 		res.Merge(s.validateValueAgainstSchema(schema, path.child(jsonDefault), schema.Default, d.schemaOptions))
 	}

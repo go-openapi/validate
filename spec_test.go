@@ -1024,10 +1024,9 @@ func Test_2866(t *testing.T) {
 
 // TestSpec_DoesNotMutateDocument checks that validation leaves the caller's document as it was.
 //
-// newSchemaValidator expands a schema carrying a $ref, and several call sites hand it a schema
+// Validators used to expand a schema with a $ref in place, and several call sites hand them a schema
 // that belongs to the document the caller still holds - additionalProperties here, reached while
-// the default validator walks the specification. Expanding in place replaced the $ref with its
-// target, so callers that went on to flatten the document worked on a different document than the
+// the default validator walks the specification. This replaced the $ref with its target, so callers that went on to flatten the document worked on a different document than the
 // one they loaded (go-swagger works around this by reloading the spec after validating).
 func TestSpec_DoesNotMutateDocument(t *testing.T) {
 	path := filepath.Join("testdata", "bugs", "no-mutation", "fixture.json")
