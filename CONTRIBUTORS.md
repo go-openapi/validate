@@ -4,12 +4,12 @@
 
 | Total Contributors | Total Contributions |
 | --- | --- |
-| 32  | 356  |
+| 34  | 416  |
 
 | Username | All Time Contribution Count | All Commits |
 | --- | --- | --- |
+| @fredbi | 176 | <https://github.com/go-openapi/validate/commits?author=fredbi> |
 | @casualjim | 169 | <https://github.com/go-openapi/validate/commits?author=casualjim> |
-| @fredbi | 118 | <https://github.com/go-openapi/validate/commits?author=fredbi> |
 | @sttts | 11 | <https://github.com/go-openapi/validate/commits?author=sttts> |
 | @youyuanwu | 9 | <https://github.com/go-openapi/validate/commits?author=youyuanwu> |
 | @keramix | 8 | <https://github.com/go-openapi/validate/commits?author=keramix> |
@@ -18,10 +18,11 @@
 | @galaxie | 3 | <https://github.com/go-openapi/validate/commits?author=galaxie> |
 | @tossmilestone | 2 | <https://github.com/go-openapi/validate/commits?author=tossmilestone> |
 | @EleanorRigby | 2 | <https://github.com/go-openapi/validate/commits?author=EleanorRigby> |
-| @jiuker | 2 | <https://github.com/go-openapi/validate/commits?author=jiuker> |
 | @pytlesk4 | 2 | <https://github.com/go-openapi/validate/commits?author=pytlesk4> |
 | @dimovnike | 2 | <https://github.com/go-openapi/validate/commits?author=dimovnike> |
+| @pyrohedgehog | 2 | <https://github.com/go-openapi/validate/commits?author=pyrohedgehog> |
 | @gbjk | 2 | <https://github.com/go-openapi/validate/commits?author=gbjk> |
+| @i3Cheese | 1 | <https://github.com/go-openapi/validate/commits?author=i3Cheese> |
 | @ujjwalsh | 1 | <https://github.com/go-openapi/validate/commits?author=ujjwalsh> |
 | @key-amb | 1 | <https://github.com/go-openapi/validate/commits?author=key-amb> |
 | @caglar10ur | 1 | <https://github.com/go-openapi/validate/commits?author=caglar10ur> |
@@ -29,6 +30,7 @@
 | @dolmen | 1 | <https://github.com/go-openapi/validate/commits?author=dolmen> |
 | @nikhita | 1 | <https://github.com/go-openapi/validate/commits?author=nikhita> |
 | @koron | 1 | <https://github.com/go-openapi/validate/commits?author=koron> |
+| @youdie006 | 1 | <https://github.com/go-openapi/validate/commits?author=youdie006> |
 | @liggitt | 1 | <https://github.com/go-openapi/validate/commits?author=liggitt> |
 | @ilyakaznacheev | 1 | <https://github.com/go-openapi/validate/commits?author=ilyakaznacheev> |
 | @hypnoglow | 1 | <https://github.com/go-openapi/validate/commits?author=hypnoglow> |
