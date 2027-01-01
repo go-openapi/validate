@@ -362,7 +362,7 @@ func (o *objectValidator) validatePropertiesSchema(val map[string]any, res *Resu
 			continue
 		}
 
-		if pSchema.Default != nil {
+		if o.Options.applyDefaults && pSchema.Default != nil {
 			// if a default value is defined, creates the property from defaults
 			// NOTE: JSON schema does not enforce default values to be valid against schema. Swagger does.
 			createdFromDefaults[pName] = struct{}{}
