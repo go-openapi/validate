@@ -91,3 +91,39 @@ func TestExpansionCache(t *testing.T) {
 	uncached, _, _ := prepareSchema(ref, root, nil)
 	assert.Equal(t, first, uncached)
 }
+
+func TestMetaSchemaFor(t *testing.T) {
+	first := NewSpecValidator(spec.MustLoadSwagger20Schema(), strfmt.Default)
+	second := NewSpecValidator(spec.MustLoadSwagger20Schema(), strfmt.Default)
+	assert.Same(t, first.schema, second.schema)
+	assert.Same(t, first.schemaOptions.expansions, second.schemaOptions.expansions)
+
+	custom := spec.MustLoadSwagger20Schema()
+	custom.Required = nil
+	other := NewSpecValidator(custom, strfmt.Default)
+	assert.Same(t, custom, other.schema)
+	assert.NotSame(t, first.schemaOptions.expansions, other.schemaOptions.expansions)
+}
+
+// The spec validators share the expanded meta-schema. Run this test with -race.
+func TestSpecValidator_Concurrent(t *testing.T) {
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			doc := loadEnumDoc(t, enumDoc(`{"Node": {"type": "object", "properties": {"n": {"$ref": "#/definitions/Node"}}, "default": {"n": {}}}}`))
+			res, _ := NewSpecValidator(doc.Schema(), strfmt.Default).Validate(doc)
+			assert.Empty(t, res.Errors)
+
+			doc = loadEnumDoc(t, enumDoc(`{"Node": {"type": "unknown"}}`))
+			res, _ = NewSpecValidator(doc.Schema(), strfmt.Default).Validate(doc)
+			assert.NotEmpty(t, res.Errors)
+		})
+	}
+	wg.Wait()
+
+	before, err := json.Marshal(spec.MustLoadSwagger20Schema())
+	require.NoError(t, err)
+	after, err := json.Marshal(swagger20MetaSchema().schema)
+	require.NoError(t, err)
+	assert.JSONEqT(t, string(before), string(after))
+}

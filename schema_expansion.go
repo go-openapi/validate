@@ -27,6 +27,28 @@ type expandedSchema struct {
 	expanded *spec.Schema
 }
 
+// swagger20MetaSchema holds the Swagger 2.0 meta-schema and its expansions, shared by all the spec validators.
+//
+// Expanding it takes longer than validating a small spec.
+var swagger20MetaSchema = sync.OnceValue(func() *metaSchema { //nolint:gochecknoglobals // built once, never modified
+	return &metaSchema{schema: spec.MustLoadSwagger20Schema(), expansions: new(expansionCache)}
+})
+
+type metaSchema struct {
+	schema     *spec.Schema
+	expansions *expansionCache
+}
+
+// metaSchemaFor returns the shared meta-schema if schema is the Swagger 2.0 meta-schema.
+// Any other schema gets its own cache.
+func metaSchemaFor(schema *spec.Schema) *metaSchema {
+	if shared := swagger20MetaSchema(); reflect.DeepEqual(schema, shared.schema) {
+		return shared
+	}
+
+	return &metaSchema{schema: schema, expansions: new(expansionCache)}
+}
+
 // expansionKey identifies a schema to expand.
 //
 // The address of a schema does not identify it, since validators use short-lived copies. These copies share their

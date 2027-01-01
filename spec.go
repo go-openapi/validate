@@ -77,10 +77,12 @@ func NewSpecValidator(schema *spec.Schema, formats strfmt.Registry, options ...O
 	}, options...) {
 		o(schemaOptions)
 	}
-	schemaOptions.expansions = new(expansionCache)
+
+	meta := metaSchemaFor(schema)
+	schemaOptions.expansions = meta.expansions
 
 	return &SpecValidator{
-		schema:        schema,
+		schema:        meta.schema,
 		KnownFormats:  formats,
 		Options:       defaultOpts,
 		schemaOptions: schemaOptions,
