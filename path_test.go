@@ -111,7 +111,6 @@ func TestPathSegmentsDisplayDiffersFromPointer(t *testing.T) {
 		t.Parallel()
 
 		assert.EqualT(t, "1", path.last(), "expected the token the document uses")
-		assert.EqualT(t, "paths./pets.get.parameters", path.trimIndexes().dotted())
 	})
 
 	t.Run("children of a renamed token keep both forms", func(t *testing.T) {
@@ -139,8 +138,7 @@ func TestPathSegmentsStructuralTokensAreAddressedNotShown(t *testing.T) {
 	t.Run("a structural token is not what the value is", func(t *testing.T) {
 		t.Parallel()
 
-		// the predicates telling schema from data ask what the value is, and
-		// plumbing must not answer
+		// last and beforeLast skip the tokens that no message shows
 		inside := newPathSegments("responses", "200", "examples").structuralChild("application/json")
 		assert.EqualT(t, swaggerExamples, inside.last())
 		assert.EqualT(t, "200", inside.beforeLast())
@@ -218,6 +216,5 @@ func TestPathSegmentsItem(t *testing.T) {
 	// an index which does not fit the compact form is kept as a name
 	for _, index := range []int{math.MaxInt32 - 1, math.MaxInt32} {
 		assert.EqualT(t, "/tags/"+strconv.Itoa(index), at.item(index).pointer())
-		assert.EqualT(t, "tags", at.item(index).trimIndexes().last())
 	}
 }

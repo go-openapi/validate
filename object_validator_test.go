@@ -38,6 +38,11 @@ func itemsFixture() map[string]any {
 	}
 }
 
+// schemaKeywords declares the properties that make the validated object a schema.
+func schemaKeywords() spec.SchemaProperties {
+	return spec.SchemaProperties{"type": {}, "items": {}}
+}
+
 func expectAllValid(t *testing.T, ov EntityValidator, dataValid, dataInvalid map[string]any) {
 	res := ov.Validate(dataValid)
 	assert.Empty(t, res.Errors)
@@ -55,7 +60,7 @@ func expectOnlyInvalid(t *testing.T, ov EntityValidator, dataValid, dataInvalid 
 }
 
 func TestItemsMustBeTypeArray(t *testing.T) {
-	ov := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	ov := newObjectValidator(rootPath(), "", nil, nil, nil, schemaKeywords(), nil, nil, nil, nil, nil)
 	dataValid := itemsFixture()
 	dataInvalid := map[string]any{
 		"type":  "object",
@@ -68,7 +73,7 @@ func TestItemsMustBeTypeArray(t *testing.T) {
 }
 
 func TestItemsMustHaveType(t *testing.T) {
-	ov := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	ov := newObjectValidator(rootPath(), "", nil, nil, nil, schemaKeywords(), nil, nil, nil, nil, nil)
 	dataValid := itemsFixture()
 	dataInvalid := map[string]any{
 		"items": "dummy",
@@ -80,7 +85,7 @@ func TestItemsMustHaveType(t *testing.T) {
 }
 
 func TestTypeArrayMustHaveItems(t *testing.T) {
-	ov := newObjectValidator(rootPath(), "", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	ov := newObjectValidator(rootPath(), "", nil, nil, nil, schemaKeywords(), nil, nil, nil, nil, nil)
 	dataValid := itemsFixture()
 	dataInvalid := map[string]any{
 		"type": "array",
@@ -90,6 +95,21 @@ func TestTypeArrayMustHaveItems(t *testing.T) {
 
 	ov.Options.EnableArrayMustHaveItemsCheck = true
 	expectOnlyInvalid(t, ov, dataValid, dataInvalid)
+}
+
+func TestArrayRulesIgnoreValues(t *testing.T) {
+	options := &SchemaValidatorOptions{EnableObjectArrayTypeCheck: true, EnableArrayMustHaveItemsCheck: true}
+
+	for name, properties := range map[string]spec.SchemaProperties{
+		"no property declared": nil,
+		"only type declared":   {"type": {}},
+		"only items declared":  {"items": {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ov := newObjectValidator(rootPath(), "", nil, nil, nil, properties, nil, nil, nil, nil, options)
+			expectAllValid(t, ov, map[string]any{"type": "array"}, map[string]any{"items": "dummy"})
+		})
+	}
 }
 
 // Test edge cases in object_validator which are difficult

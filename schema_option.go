@@ -39,6 +39,9 @@ type SchemaValidatorOptions struct {
 type Option func(*SchemaValidatorOptions)
 
 // EnableObjectArrayTypeCheck activates the swagger rule: an items must be in type: array.
+//
+// The rule applies to data that is itself a schema,
+// i.e. when the schema to validate against declares the properties "type" and "items".
 func EnableObjectArrayTypeCheck(enable bool) Option {
 	return func(svo *SchemaValidatorOptions) {
 		svo.EnableObjectArrayTypeCheck = enable
@@ -46,6 +49,8 @@ func EnableObjectArrayTypeCheck(enable bool) Option {
 }
 
 // EnableArrayMustHaveItemsCheck activates the swagger rule: an array must have items defined.
+//
+// The rule applies to the same data as [EnableObjectArrayTypeCheck].
 func EnableArrayMustHaveItemsCheck(enable bool) Option {
 	return func(svo *SchemaValidatorOptions) {
 		svo.EnableArrayMustHaveItemsCheck = enable

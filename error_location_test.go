@@ -187,22 +187,6 @@ func TestErrorLocation_SpecDefaultsAndExamples(t *testing.T) {
 	})
 }
 
-func TestErrorLocation_ExampleItemsSkipSchemaOnlyChecks(t *testing.T) {
-	t.Parallel()
-
-	// restoring the item index moved example data from "x.example" to
-	// "x.example.0", which must still count as being inside an example:
-	// the array-must-have-items check does not apply to plain data.
-	validator := newObjectValidator(
-		newPathSegments("itemsparam", swaggerExample, "0"),
-		"body", nil, nil, nil, nil, nil, nil, nil, nil,
-		&SchemaValidatorOptions{EnableObjectArrayTypeCheck: true, EnableArrayMustHaveItemsCheck: true},
-	)
-
-	res := validator.Validate(map[string]any{jsonItems: dummyProp})
-	assert.Empty(t, res.Errors, "expected schema-only checks to be skipped inside an example")
-}
-
 func errorMessages(res *Result) []string {
 	messages := make([]string, 0, len(res.Errors))
 	for _, err := range res.Errors {

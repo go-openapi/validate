@@ -194,15 +194,22 @@ func TestSchemaValidator_SchemaOptions(t *testing.T) {
 	inputJSON := `{"spec": {"items": ["foo", "bar"], "replicas": 1}}`
 	require.NoError(t, json.Unmarshal([]byte(inputJSON), &input))
 
-	// ok
-	s := NewSchemaValidator(schema, nil, "", strfmt.Default, EnableObjectArrayTypeCheck(false))
-	result := s.Validate(input)
-	assert.TrueT(t, result.IsValid())
+	// "items" is a name chosen by the user: the schema does not describe a schema
+	for _, enabled := range []bool{false, true} {
+		s := NewSchemaValidator(schema, nil, "", strfmt.Default, EnableObjectArrayTypeCheck(enabled))
+		assert.TrueT(t, s.Validate(input).IsValid())
+	}
 
-	// fail
-	s = NewSchemaValidator(schema, nil, "", strfmt.Default, EnableObjectArrayTypeCheck(true))
-	result = s.Validate(input)
-	assert.FalseT(t, result.IsValid())
+	// the schema describes a schema: "items" is a keyword
+	describesSchema := spec.MapProperty(new(spec.Schema).
+		SetProperty("type", *spec.StringProperty()).
+		SetProperty("items", spec.Schema{}))
+
+	s := NewSchemaValidator(describesSchema, nil, "", strfmt.Default, EnableObjectArrayTypeCheck(false))
+	assert.TrueT(t, s.Validate(input).IsValid())
+
+	s = NewSchemaValidator(describesSchema, nil, "", strfmt.Default, EnableObjectArrayTypeCheck(true))
+	assert.FalseT(t, s.Validate(input).IsValid())
 }
 
 func TestSchemaValidator_ItemsInMap(t *testing.T) {
@@ -248,8 +255,61 @@ func TestSchemaValidator_TypeArray_Issue83(t *testing.T) {
 	// default behavior: jsonschema
 	require.NoError(t, AgainstSchema(schema, input, strfmt.Default))
 
-	// swagger behavior
-	require.Error(t, AgainstSchema(schema, input, strfmt.Default, SwaggerSchema(true)))
+	// swagger behavior: the input is an object, not a schema
+	require.NoError(t, AgainstSchema(schema, input, strfmt.Default, SwaggerSchema(true)))
+
+	// the same input is rejected when it is checked as a schema
+	schemaOfSchemas := spec.RefSchema("#/definitions/schema")
+	require.NoError(t, NewSchemaValidator(
+		schemaOfSchemas, spec.MustLoadSwagger20Schema(), "", strfmt.Default, SwaggerSchema(false),
+	).Validate(input).AsError())
+	require.ErrorContains(t, NewSchemaValidator(
+		schemaOfSchemas, spec.MustLoadSwagger20Schema(), "", strfmt.Default, SwaggerSchema(true),
+	).Validate(input).AsError(), "items is required")
+}
+
+func TestSchemaValidator_ArrayRulesOnSchemas(t *testing.T) {
+	t.Parallel()
+
+	const (
+		noItems = "items is required"
+		noType  = "type is required"
+	)
+
+	arrayWithoutItems := map[string]any{"type": "array"}
+	itemsWithoutType := map[string]any{"items": map[string]any{"type": "string"}}
+
+	for _, tc := range []struct {
+		name               string
+		mustHaveItems      bool
+		itemsMustBeInArray bool
+		data               map[string]any
+		wantErr            string
+	}{
+		{"array without items, both rules", true, true, arrayWithoutItems, noItems},
+		{"array without items, EnableArrayMustHaveItemsCheck(false)", false, true, arrayWithoutItems, ""},
+		{"array without items, EnableObjectArrayTypeCheck(false)", true, false, arrayWithoutItems, noItems},
+		{"array without items, no rule", false, false, arrayWithoutItems, ""},
+		{"items without type, both rules", true, true, itemsWithoutType, noType},
+		{"items without type, EnableArrayMustHaveItemsCheck(false)", false, true, itemsWithoutType, noType},
+		{"items without type, EnableObjectArrayTypeCheck(false)", true, false, itemsWithoutType, ""},
+		{"items without type, no rule", false, false, itemsWithoutType, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := NewSchemaValidator(
+				spec.RefSchema("#/definitions/schema"), spec.MustLoadSwagger20Schema(), "", strfmt.Default,
+				EnableArrayMustHaveItemsCheck(tc.mustHaveItems), EnableObjectArrayTypeCheck(tc.itemsMustBeInArray),
+			).Validate(tc.data).AsError()
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+
+				return
+			}
+			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
 }
 
 func TestSchemaValidator_StructValues(t *testing.T) {
