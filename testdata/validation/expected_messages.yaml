@@ -789,7 +789,7 @@ fixture-859-2.yaml:
     - message: 'some references could not be resolved in spec\. First found: object has no key ".*"'
       withContinueOnErrors: false
       isRegexp: true
-    - message: 'could not resolve reference in / to $ref : object has no key "myitem"'
+    - message: 'could not resolve reference in / to $ref #/definitions/myitem: object has no key "myitem"'
       withContinueOnErrors: true
       isRegexp: false
   expectedWarnings:
@@ -821,7 +821,7 @@ fixture-859.yaml:
     - message: 'could not resolve reference in "/".GET to $ref #/parameters/rateLimit: object has no key "rateLimit"'
       withContinueOnErrors: true
       isRegexp: false
-    - message: 'could not resolve reference in / to $ref : object has no key "record"'
+    - message: 'could not resolve reference in / to $ref #/definitions/record: object has no key "record"'
       withContinueOnErrors: true
       isRegexp: false
       #- message: some parameters definitions are broken in "/".POST. Cannot carry on full checks on parameters for operation
@@ -833,7 +833,7 @@ fixture-859.yaml:
     - message: 'could not resolve reference in "/".POST to $ref #/parameters/rateLimit: object has no key "rateLimit"'
       withContinueOnErrors: true
       isRegexp: false
-    - message: 'could not resolve reference in "/".GET to $ref : object has no key "myparam"'
+    - message: 'could not resolve reference in "/".GET to $ref #/definitions/myparam: object has no key "myparam"'
       withContinueOnErrors: true
       isRegexp: false
     - message: '"paths./.get.parameters.1" must validate one and only one schema (oneOf). Found none valid'

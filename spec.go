@@ -5,6 +5,7 @@ package validate
 
 import (
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -383,12 +384,12 @@ func (s *SpecValidator) resolveRef(ref *spec.Ref) (*spec.Schema, error) {
 	if s.spec.SpecFilePath() != "" {
 		schema, err := spec.ResolveRefWithBase(s.spec.Spec(), ref, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
 
-		return schema, s.explainRefError(*ref, err)
+		return schema, s.explainRefError(err)
 	}
 	// NOTE: it looks like with the new spec resolver, this code is now unrecheable
 	schema, err := spec.ResolveRef(s.spec.Spec(), ref)
 
-	return schema, s.explainRefError(*ref, err)
+	return schema, s.explainRefError(err)
 }
 
 func (s *SpecValidator) validateSchemaPropertyNames(
@@ -982,16 +983,24 @@ func (s *SpecValidator) missingKeyError(ref spec.Ref) error {
 	return err
 }
 
-// explainRefError replaces the error from the resolution of a $ref by the one from missingKeyError, if any.
+// explainRefError names the missing section in the error from the resolution of a $ref.
 //
 // A $ref is resolved against the spec model. There, a missing section is a nil map,
 // so the error is about a nil value and does not name the section.
-func (s *SpecValidator) explainRefError(ref spec.Ref, err error) error {
-	if err == nil {
-		return nil
+func (s *SpecValidator) explainRefError(err error) error {
+	var unresolved *spec.UnresolvedRefError
+	if !stderrors.As(err, &unresolved) {
+		return err
 	}
-	if missing := s.missingKeyError(ref); missing != nil {
-		return missing
+
+	// the same $ref may be found in another document: check that it fails in the same way in this one
+	_, _, modelErr := unresolved.Ref.GetPointer().Get(s.spec.Spec())
+	if modelErr == nil || modelErr.Error() != unresolved.Err.Error() {
+		return err
+	}
+
+	if missing := s.missingKeyError(unresolved.Ref); missing != nil {
+		return &spec.UnresolvedRefError{Ref: unresolved.Ref, Base: unresolved.Base, Err: missing}
 	}
 
 	return err

@@ -5,6 +5,9 @@ package validate
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/go-openapi/loads"
@@ -55,6 +58,22 @@ func TestSpec_UnresolvedRefNamesMissingKey(t *testing.T) {
 				`could not resolve reference in A to $ref #/definitions/B/properties/missing: object has no key "properties": JSON pointer error`,
 			},
 		},
+		{
+			"schema of a parameter, no section",
+			`"parameters": [{"name": "b", "in": "body", "schema": {"type": "array", "items": {"$ref": "#/definitions/missing"}}}], ` + ok, ``,
+			[]string{
+				someRefs + `object has no key "definitions": JSON pointer error`,
+				`could not resolve reference in "/a".GET to $ref #/definitions/missing: object has no key "definitions": JSON pointer error`,
+			},
+		},
+		{
+			"schema of a response, in a section",
+			`"responses": {"200": {"description": "OK", "schema": {"$ref": "#/definitions/missing"}}}`, `, "definitions": {"A": {"type": "object"}}`,
+			[]string{
+				someRefs + `object has no key "missing": JSON pointer error`,
+				`could not resolve reference in /a to $ref #/definitions/missing: object has no key "missing": JSON pointer error`,
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -74,6 +93,45 @@ func TestSpec_UnresolvedRefNamesMissingKey(t *testing.T) {
 			for _, message := range got {
 				assert.StringNotContainsT(t, message, "nil value")
 			}
+		})
+	}
+}
+
+// The $ref that fails is in another file, or leads to a missing file.
+func TestSpec_UnresolvedRefInAnotherFile(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct{ name, ref, want string }{
+		{"missing file", "missing.json#/definitions/A", `to $ref missing.json#/definitions/A: cannot load spec: `},
+		{
+			"missing key in another file", "remote.json#/definitions/Broken",
+			`to $ref #/definitions/missing: object has no key "missing": JSON pointer error`,
+		},
+		{
+			"missing section in another file", "nosection.json#/Broken",
+			`to $ref #/definitions/missing: object has no key "definitions": JSON pointer error`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			specPath := filepath.Join(dir, "spec.json")
+			for name, content := range map[string]string{
+				"spec.json": `{"swagger": "2.0", "info": {"title": "t", "version": "1"}, "paths": {"/a": {"get": {
+					"responses": {"200": {"description": "OK", "schema": {"$ref": "` + tc.ref + `"}}}}}}}`,
+				"remote.json":    `{"definitions": {"Broken": {"properties": {"p": {"$ref": "#/definitions/missing"}}}}}`,
+				"nosection.json": `{"Broken": {"properties": {"p": {"$ref": "#/definitions/missing"}}}}`,
+			} {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+			}
+
+			doc, err := loads.Spec(specPath)
+			require.NoError(t, err)
+			validator := NewSpecValidator(doc.Schema(), strfmt.Default)
+			validator.SetContinueOnErrors(true)
+			res, _ := validator.Validate(doc)
+			assert.Contains(t, strings.Join(errorMessages(res), "\n"), "could not resolve reference in /a "+tc.want)
 		})
 	}
 }
