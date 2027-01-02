@@ -4,7 +4,7 @@ require (
 	github.com/go-openapi/analysis v1.1.2
 	github.com/go-openapi/errors v0.23.0
 	github.com/go-openapi/go-yaml v0.1.0
-	github.com/go-openapi/jsonpointer v1.0.5
+	github.com/go-openapi/jsonpointer v1.0.6
 	github.com/go-openapi/loads v0.27.1
 	github.com/go-openapi/spec v1.0.6
 	github.com/go-openapi/strfmt v0.29.0
