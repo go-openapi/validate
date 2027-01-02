@@ -125,7 +125,7 @@ func expandCopy(schema *spec.Schema, rootSchema any, opts *SchemaValidatorOption
 		}
 	}
 
-	if err := spec.ExpandSchemaWithOptions(&target, rootSchema, nil, opts.expandOptions(opts.specPath)); err != nil {
+	if err := spec.ExpandSchemaWithOptions(&target, rootSchema, nil, opts.expandOptions(opts.relativeBase)); err != nil {
 		return nil, err
 	}
 

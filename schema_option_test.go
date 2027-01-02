@@ -43,6 +43,7 @@ func TestSchemaOptions(t *testing.T) {
 			recycleResult:                 true,
 			skipSchemataResult:            true,
 			applyDefaults:                 true,
+			relativeBase:                  "/specs/swagger.json",
 		}
 		setters := opts.Options()
 

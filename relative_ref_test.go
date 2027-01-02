@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/go-openapi/loads"
+	"github.com/go-openapi/spec"
 	"github.com/go-openapi/strfmt"
 	"github.com/go-openapi/swag/loading"
 	"github.com/go-openapi/testify/v2/assert"
@@ -142,4 +143,61 @@ func TestSpecValidator_LoadsSpecOnce(t *testing.T) {
 	res, _ := NewSpecValidator(doc.Schema(), strfmt.Default, WithPathLoader(loader)).Validate(doc)
 	assert.Empty(t, res.Errors)
 	assert.Empty(t, loaded)
+}
+
+func TestWithRelativeBase(t *testing.T) {
+	const object = `"type": "object", "properties": {"p": {"$ref": "models/models.json#/definitions/`
+
+	for _, tc := range []struct{ name, definition, valid, invalid string }{
+		{"to another file", "Short", `{"p": "a"}`, `{"p": "abcd"}`},
+		{"to the same file", "Local", `{"p": {"s": "a"}}`, `{"p": {"s": "abcd"}}`},
+		{"to a third file", "Sibling", `{"p": {"n": 1}}`, `{"p": {"n": "a"}}`},
+		{"back to the spec", "Back", `{"p": {"b": true}}`, `{"p": {"b": 1}}`},
+		{"circular", "Node", `{"p": {"next": {"next": {"s": "a"}}}}`, `{"p": {"next": {"next": {"s": "abcd"}}}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			specPath := writeSpecFiles(t, enumDoc(`{"Flag": {"type": "boolean"}, "D": {`+object+tc.definition+`"}}}}`))
+			doc, err := loads.Spec(specPath)
+			require.NoError(t, err)
+			schema := doc.Spec().Definitions["D"]
+			var valid, invalid any
+			require.NoError(t, json.Unmarshal([]byte(tc.valid), &valid))
+			require.NoError(t, json.Unmarshal([]byte(tc.invalid), &invalid))
+
+			validator := NewSchemaValidator(&schema, doc.Spec(), "", strfmt.Default, WithRelativeBase(specPath))
+			assert.Empty(t, validator.Validate(valid).Errors)
+			assert.NotEmpty(t, validator.Validate(invalid).Errors)
+
+			// without the option, the file is not in the current directory
+			assert.Panics(t, func() { NewSchemaValidator(&schema, doc.Spec(), "", strfmt.Default).Validate(valid) })
+
+			if tc.name == "back to the spec" {
+				// AgainstSchema only knows the schema, not the other definitions of the spec
+				assert.Panics(t, func() { _ = AgainstSchema(&schema, valid, strfmt.Default, WithRelativeBase(specPath)) })
+
+				return
+			}
+			require.NoError(t, AgainstSchema(&schema, valid, strfmt.Default, WithRelativeBase(specPath)))
+			require.Error(t, AgainstSchema(&schema, invalid, strfmt.Default, WithRelativeBase(specPath)))
+		})
+	}
+
+	t.Run("a URL", func(t *testing.T) {
+		server := httptest.NewServer(http.FileServer(http.Dir(filepath.Dir(writeSpecFiles(t, enumDoc(`{}`))))))
+		t.Cleanup(server.Close)
+
+		schema := spec.RefSchema("models/models.json#/definitions/Sibling")
+		base := WithRelativeBase(server.URL + "/spec.json")
+		require.NoError(t, AgainstSchema(schema, map[string]any{"n": 1}, strfmt.Default, base))
+		require.Error(t, AgainstSchema(schema, map[string]any{"n": "a"}, strfmt.Default, base))
+	})
+
+	t.Run("ignored by NewSpecValidator", func(t *testing.T) {
+		const ref = `"type": "array", "items": {"$ref": "models/models.json#/definitions/Short"}`
+		doc, err := loads.Spec(writeSpecFiles(t, valuesDoc(ref, `["a"]`)))
+		require.NoError(t, err)
+
+		res, _ := NewSpecValidator(doc.Schema(), strfmt.Default, WithRelativeBase("/nowhere/spec.json")).Validate(doc)
+		assert.Empty(t, res.Errors)
+	})
 }
