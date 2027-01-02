@@ -85,11 +85,6 @@ func (t pathToken) readable() string {
 	return t.token()
 }
 
-// isIndex returns true if a token addresses an array element, or a member with a number for a name.
-func (t pathToken) isIndex() bool {
-	return t.position > 0 || isIndexToken(t.name)
-}
-
 // newPathSegments builds a location from a list of unescaped tokens.
 func newPathSegments(tokens ...string) pathSegments {
 	return rootPath().children(tokens...)
@@ -214,33 +209,6 @@ func (p pathSegments) meaningfulAt(n int) (string, bool) {
 	}
 
 	return "", false
-}
-
-// trimIndexes returns p without its trailing array index tokens.
-//
-// It answers "what is this value inside of", disregarding how deep into an
-// array it sits: the items of an example are still an example.
-func (p pathSegments) trimIndexes() pathSegments {
-	for p.tail != nil && p.tail.isIndex() {
-		p.tail = p.tail.parent
-	}
-
-	return p
-}
-
-// isIndexToken tells if a token addresses an array element rather than a member.
-func isIndexToken(token string) bool {
-	if token == "" {
-		return false
-	}
-
-	for _, r := range token {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-
-	return true
 }
 
 // dotted renders the location in the legacy dot-separated notation, e.g.

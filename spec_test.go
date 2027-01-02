@@ -979,6 +979,107 @@ func TestSpec_ItemsAsKeyword_Issue342(t *testing.T) {
 	require.ErrorContains(t, err, "definitions.properties in body must be of type array")
 }
 
+func TestSpec_TypeArrayAsData(t *testing.T) {
+	t.Parallel()
+
+	const raw = `{
+		"swagger": "2.0",
+		"info": {"title": "Example", "version": "1", "x-info": {"type": "array"}},
+		"x-root": {"type": "array"},
+		"x-invalid-schema": {"type": "unknown", "items": 1, "required": "no", "properties": []},
+		"x-nested": {"a": {"type": "array"}, "b": [{"type": "array"}]},
+		"securityDefinitions": {"oauth": {
+			"type": "oauth2", "flow": "implicit", "authorizationUrl": "https://example.org/auth",
+			"scopes": {"type": "array"},
+			"x-security": {"type": "array"},
+			"x-invalid-schema": {"type": "unknown", "items": 1, "required": "no", "properties": []}
+		}},
+		"paths": {"/a": {"post": {
+			"security": [{"oauth": ["type"]}],
+			"parameters": [{
+				"name": "b", "in": "body", "x-param": {"type": "array"},
+				"schema": {"$ref": "#/definitions/Object"}
+			}],
+			"responses": {"200": {
+				"description": "OK",
+				"schema": {"$ref": "#/definitions/List"},
+				"examples": {"application/json": [{"type": "array"}]}
+			}}
+		}}},
+		"definitions": {
+			"Object": {
+				"type": "object",
+				"properties": {"type": {"type": "string"}},
+				"default": {"type": "array"},
+				"example": {"type": "array"},
+				"enum": [{"type": "array"}],
+				"x-schema": {"type": "array"},
+				"x-invalid-schema": {"type": "unknown", "items": 1, "required": "no", "properties": []}
+			},
+			"List": {
+				"type": "array", "items": {"$ref": "#/definitions/Object"},
+				"default": [{"type": "array"}],
+				"example": [{"type": "array"}]
+			}
+		}
+	}`
+
+	doc, err := loads.Analyzed(json.RawMessage(raw), "")
+	require.NoError(t, err)
+	errs, warnings := NewSpecValidator(doc.Schema(), strfmt.Default).Validate(doc)
+	assert.Empty(t, errs.Errors)
+	assert.Empty(t, warnings.Errors)
+}
+
+func TestSpec_TypeArrayAsKeyword(t *testing.T) {
+	t.Parallel()
+
+	const raw = `{
+		"swagger": "2.0",
+		"info": {"title": "Example", "version": "1"},
+		"paths": {},
+		"responses": {"Test": {
+			"description": "OK",
+			"schema": {"type": "array"},
+			"headers": {"example": {"type": "array"}, "x-header": {"type": "array"}}
+		}},
+		"definitions": {
+			"default": {"type": "array"},
+			"example": {"type": "array"},
+			"properties": {"type": "array"},
+			"x-definition": {"type": "array"},
+			"Object": {
+				"type": "object",
+				"properties": {"default": {"type": "array"}, "x-property": {"type": "array"}},
+				"additionalProperties": {"type": "array"}
+			},
+			"AllOf": {"allOf": [{"type": "array"}]},
+			"Nested": {"type": "array", "items": {"type": "array"}}
+		}
+	}`
+
+	doc, err := loads.Analyzed(json.RawMessage(raw), "")
+	require.NoError(t, err)
+	err = Spec(doc, strfmt.Default)
+	require.Error(t, err)
+	for _, path := range []string{
+		"responses.Test.schema",
+		"responses.Test.headers.example",
+		"responses.Test.headers.x-header",
+		"definitions.default",
+		"definitions.example",
+		"definitions.properties",
+		"definitions.x-definition",
+		"definitions.Object.properties.default",
+		"definitions.Object.properties.x-property",
+		"definitions.Object.additionalProperties",
+		"definitions.AllOf.allOf.0",
+		"definitions.Nested.items",
+	} {
+		assert.ErrorContains(t, err, "items in "+path+" is required")
+	}
+}
+
 func Test_Issue2137(t *testing.T) {
 	fp := filepath.Join("testdata", "bugs", "2137", "fixture-2137.yaml")
 	res, _ := loadAndValidate(t, fp)

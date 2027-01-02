@@ -130,43 +130,16 @@ func (o *objectValidator) Applies(source any, kind reflect.Kind) bool {
 	return isSchema && (kind == reflect.Map || kind == reflect.Struct)
 }
 
-// The three predicates below tell what kind of content the validated object
-// is, so that schema-only checks are not run against plain data.
+// describesSchema returns true when the validated object is itself a schema, a parameter or a header,
+// i.e. when the schema it is validated against declares both "type" and "items".
 //
-// Array indices are trimmed first: an element of an example is example data
-// just as much as the example itself.
+// The Swagger meta-schema declares neither for plain values:
+// the value of an x-* extension, a default, an example or the scopes of an OAuth2 security definition.
+func (o *objectValidator) describesSchema() bool {
+	_, hasType := o.Properties[jsonType]
+	_, hasItems := o.Properties[jsonItems]
 
-func (o *objectValidator) isProperties() bool {
-	p := o.Path.trimIndexes()
-
-	return p.last() == jsonProperties && p.beforeLast() != jsonProperties
-}
-
-func (o *objectValidator) isDefault() bool {
-	p := o.Path.trimIndexes()
-
-	return p.last() == jsonDefault && p.beforeLast() != jsonDefault
-}
-
-func (o *objectValidator) isExample() bool {
-	p := o.Path.trimIndexes()
-	last := p.last()
-
-	return (last == swaggerExample || last == swaggerExamples) && p.beforeLast() != swaggerExample
-}
-
-// itemsIsKeyword returns true when "items" is the schema keyword in the validated object,
-// and false when it is a user-defined name, e.g. a response header or a definition.
-//
-// The Swagger meta-schema declares "items" in properties wherever it is a keyword.
-func (o *objectValidator) itemsIsKeyword() bool {
-	if _, declared := o.Properties[jsonItems]; declared {
-		return true
-	}
-
-	isMap := o.AdditionalProperties != nil && o.AdditionalProperties.Allows
-
-	return !isMap && !o.isProperties() && !o.isDefault() && !o.isExample()
+	return hasType && hasItems
 }
 
 func (o *objectValidator) checkArrayMustHaveItems(res *Result, val map[string]any) {
@@ -199,10 +172,6 @@ func (o *objectValidator) checkItemsMustBeTypeArray(res *Result, val map[string]
 		return
 	}
 
-	if !o.itemsIsKeyword() {
-		return
-	}
-
 	_, itemsKeyFound := val[jsonItems]
 	if !itemsKeyFound {
 		return
@@ -220,6 +189,10 @@ func (o *objectValidator) checkItemsMustBeTypeArray(res *Result, val map[string]
 }
 
 func (o *objectValidator) precheck(res *Result, val map[string]any) {
+	if !o.describesSchema() {
+		return
+	}
+
 	if o.Options.EnableArrayMustHaveItemsCheck {
 		o.checkArrayMustHaveItems(res, val)
 	}
