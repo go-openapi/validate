@@ -328,7 +328,7 @@ func (h *paramHelper) resolveParam(path, method, operationID string, param *spec
 	if err != nil { // Safeguard
 		// NOTE: we may enter here when the whole parameter is an unresolved $ref
 		refPath := strings.Join([]string{"\"" + path + "\"", method}, ".")
-		errorHelp.addPointerErrorAt(res, s.parameterPath(path, method, param.In, param.Name), err, param.Ref.String(), refPath)
+		errorHelp.addPointerErrorAt(res, s.parameterPath(path, method, param.In, param.Name), s.explainRefError(param.Ref, err), param.Ref.String(), refPath)
 		return nil, res
 	}
 
@@ -381,7 +381,7 @@ func (r *responseHelper) expandResponseRef(
 	err := spec.ExpandResponseWithOptions(response, s.spec.Spec(), nil, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
 	if err != nil { // Safeguard
 		// NOTE: we may enter here when the whole response is an unresolved $ref.
-		errorHelp.addPointerErrorAt(res, at, err, response.Ref.String(), path)
+		errorHelp.addPointerErrorAt(res, at, s.explainRefError(response.Ref, err), response.Ref.String(), path)
 		return nil, res
 	}
 

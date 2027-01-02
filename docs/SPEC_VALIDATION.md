@@ -199,7 +199,7 @@ With [`SwaggerSchema(false)`][swagger-schema], these extensions are ignored: dec
 | Message constant | Level | Fires when | Example message |
 |---|---|---|---|
 | `InvalidReferenceError` | error | a `$ref` points to a local file that does not exist, or uses a scheme other than `http`, `https` or `file` | `invalid ref "./nope.yaml#/Pet"` |
-| `UnresolvedReferencesError` | error | resolving the whole document fails on any `$ref`; skipped after an `InvalidReferenceError` | `some references could not be resolved in spec. First found: nil value has no field "Missing": JSON pointer error` |
+| `UnresolvedReferencesError` | error | resolving the whole document fails on any `$ref`; skipped after an `InvalidReferenceError` | `some references could not be resolved in spec. First found: object has no key "Missing": JSON pointer error` |
 | `CannotResolveReferenceError` | error | a `$ref` in a parameter, a response, or a definition's `allOf` does not resolve when a later check follows it | `could not resolve reference in "/pets".GET to $ref #/parameters/Missing: object has no key "parameters": JSON pointer error` |
 | `DubiousAbsoluteRefWarning` | warning | a `$ref` is an absolute local path (`/x`, `file://`, `C:\`) outside the directory of the spec | `$ref "/etc/x.yaml#/Pet" points to an absolute or local file location that escapes the spec's base path: this may be unsafe with adversarial specs` |
 | `DubiousMultipleHostsWarning` | warning | remote `$ref`s point to two or more hosts | `$ref values point to 2 distinct remote hosts (a.example.com, b.example.com): a spec referencing multiple hosts may be unsafe` |

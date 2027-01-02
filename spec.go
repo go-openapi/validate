@@ -381,10 +381,14 @@ func (s *SpecValidator) validateDuplicatePropertyNames() *Result {
 
 func (s *SpecValidator) resolveRef(ref *spec.Ref) (*spec.Schema, error) {
 	if s.spec.SpecFilePath() != "" {
-		return spec.ResolveRefWithBase(s.spec.Spec(), ref, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
+		schema, err := spec.ResolveRefWithBase(s.spec.Spec(), ref, s.schemaOptions.expandOptions(s.spec.SpecFilePath()))
+
+		return schema, s.explainRefError(*ref, err)
 	}
 	// NOTE: it looks like with the new spec resolver, this code is now unrecheable
-	return spec.ResolveRef(s.spec.Spec(), ref)
+	schema, err := spec.ResolveRef(s.spec.Spec(), ref)
+
+	return schema, s.explainRefError(*ref, err)
 }
 
 func (s *SpecValidator) validateSchemaPropertyNames(
@@ -905,7 +909,11 @@ func (s *SpecValidator) validateReferencesValid() *Result {
 		// is set, this is a no-op: loads falls back to the document's own loader.
 		exp, err := s.spec.Expanded(s.schemaOptions.expandOptions(""))
 		if err != nil {
-			res.addErrorsAt(s.firstUnresolvableRef(), unresolvedReferencesMsg(err))
+			at, missing := s.firstUnresolvableRef()
+			if missing != nil {
+				err = missing
+			}
+			res.addErrorsAt(at, unresolvedReferencesMsg(err))
 		}
 		s.expanded = exp
 	}
@@ -931,37 +939,62 @@ func (s *SpecValidator) isValidRefURI(r spec.Ref) bool {
 
 // firstUnresolvableRef locates the declaration of the first local $ref, in
 // document order, that points at a node the document does not hold.
+// The error names the missing key. It is nil when there is no such $ref.
 //
 // Expansion reports the whole document in a single message, naming only the
 // reference it happened to trip on, so the finding has no location of its own.
 // A document usually has one broken reference; when it has several, this is the
 // first one a reader would meet.
-func (s *SpecValidator) firstUnresolvableRef() pathSegments {
+func (s *SpecValidator) firstUnresolvableRef() (pathSegments, error) {
 	first := rootPath()
-	found := false
+	var firstErr error
 
 	for _, r := range s.analyzer.AllRefs() {
-		target := localRefTarget(r)
-		if !strings.HasPrefix(target, "#/") {
-			// a remote reference cannot be checked against the document alone
-			continue
-		}
-
-		pointer, err := jsonpointer.New(strings.TrimPrefix(target, "#"))
-		if err != nil {
-			continue
-		}
-		if _, _, err := pointer.Get(s.document); err == nil {
+		err := s.missingKeyError(r)
+		if err == nil {
 			continue
 		}
 
 		at := s.refLocations.at(r.String())
-		if !found || at.pointer() < first.pointer() {
-			first, found = at, true
+		if firstErr == nil || at.pointer() < first.pointer() {
+			first, firstErr = at, err
 		}
 	}
 
-	return first
+	return first, firstErr
+}
+
+// missingKeyError names the first key on the way to the target of a local $ref that the document does not hold.
+//
+// It returns nil when the target exists, and for a $ref to another document.
+func (s *SpecValidator) missingKeyError(ref spec.Ref) error {
+	target := localRefTarget(ref)
+	if s.document == nil || !strings.HasPrefix(target, "#/") {
+		return nil
+	}
+
+	pointer, err := jsonpointer.New(strings.TrimPrefix(target, "#"))
+	if err != nil {
+		return nil //nolint:nilerr // not a missing key: the error from the resolution of the $ref describes it
+	}
+	_, _, err = pointer.Get(s.document)
+
+	return err
+}
+
+// explainRefError replaces the error from the resolution of a $ref by the one from missingKeyError, if any.
+//
+// A $ref is resolved against the spec model. There, a missing section is a nil map,
+// so the error is about a nil value and does not name the section.
+func (s *SpecValidator) explainRefError(ref spec.Ref, err error) error {
+	if err == nil {
+		return nil
+	}
+	if missing := s.missingKeyError(ref); missing != nil {
+		return missing
+	}
+
+	return err
 }
 
 // expandedAnalyzer returns expanded.Analyzer when it is available.
