@@ -85,6 +85,7 @@ func NewSpecValidator(schema *spec.Schema, formats strfmt.Registry, options ...O
 		engine = NewRegexpEngine(nil) // releases the patterns of the document with the validator
 	}
 	schemaOptions.regexpEngine = nil // validating against the meta-schema always uses the standard library
+	schemaOptions.relativeBase = ""  // not the location of the meta-schema
 	meta := metaSchemaFor(schema)
 	schemaOptions.expansions = meta.expansions
 
@@ -204,7 +205,7 @@ func (s *SpecValidator) Validate(data any) (*Result, *Result) {
 	valueOptions := *s.schemaOptions
 	SwaggerSchema(false)(&valueOptions)
 	valueOptions.nullableExtensions = s.schemaOptions.isSwagger()
-	valueOptions.specPath = s.spec.SpecFilePath()
+	valueOptions.relativeBase = s.spec.SpecFilePath()
 	valueOptions.regexpEngine = s.regexpEngine
 	valueOptions.expansions = new(expansionCache) // the root schema is the document, not the meta-schema
 

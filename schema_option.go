@@ -19,7 +19,7 @@ type SchemaValidatorOptions struct {
 	skipSchemataResult            bool
 	applyDefaults                 bool   // a missing property with a default counts as present
 	nullableExtensions            bool   // accept null next to "x-nullable: true" or "x-isnullable: true"
-	specPath                      string // the location of the root schema, when it is a spec: relative $ref are resolved from there
+	relativeBase                  string // the location of the root schema: relative $ref are resolved from there
 	pathLoaderWithOptions         func(string, ...loading.Option) (json.RawMessage, error)
 
 	regexpEngine *RegexpEngine // nil for the standard library
@@ -118,6 +118,22 @@ func WithPathLoader(loader func(string, ...loading.Option) (json.RawMessage, err
 	}
 }
 
+// WithRelativeBase sets the location of the root schema: a path to a file, not a directory, or a URL.
+//
+// Relative $ref to other documents are resolved from there. Use it with a schema or a spec split in several files.
+// By default, they are resolved from the current directory, and validators panic if they can't resolve a $ref.
+//
+// The root schema stands for the document at this location: a $ref from another document back to this one
+// is resolved in the root schema. To validate against a schema from a spec,
+// call [NewSchemaValidator] with the spec as the root schema. [AgainstSchema] only knows the schema.
+//
+// [NewSpecValidator] ignores this option: it uses the location of the document to validate.
+func WithRelativeBase(location string) Option {
+	return func(svo *SchemaValidatorOptions) {
+		svo.relativeBase = location
+	}
+}
+
 // Options returns the current set of options.
 func (svo SchemaValidatorOptions) Options() []Option {
 	return []Option{
@@ -128,6 +144,7 @@ func (svo SchemaValidatorOptions) Options() []Option {
 		WithSkipSchemataResult(svo.skipSchemataResult),
 		WithApplyDefaults(svo.applyDefaults),
 		WithPathLoader(svo.pathLoaderWithOptions),
+		WithRelativeBase(svo.relativeBase),
 		WithRegexpEngine(svo.regexpEngine),
 	}
 }

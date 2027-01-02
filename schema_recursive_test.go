@@ -247,3 +247,45 @@ func TestSpec_RecursiveDefinitionsInAnotherFile(t *testing.T) {
 		}
 	}
 }
+
+// The cycles are in another file, and the current directory is not the one of the spec.
+func TestWithRelativeBase_RecursiveDefinitions(t *testing.T) {
+	t.Parallel()
+
+	for graphName, graph := range recursiveGraphs() {
+		for styleName, style := range edgeStyles() {
+			t.Run(graphName+"/"+styleName, func(t *testing.T) {
+				t.Parallel()
+
+				entries := make([]string, 0, len(graph))
+				for _, start := range slices.Sorted(maps.Keys(graph)) {
+					entries = append(entries, `"`+start+`": {"$ref": "remote.json#/definitions/`+start+`"}`)
+				}
+				dir := t.TempDir()
+				specPath := filepath.Join(dir, "spec.json")
+				require.NoError(t, os.WriteFile(specPath, []byte(enumDoc("{"+strings.Join(entries, ", ")+"}")), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "remote.json"),
+					[]byte(`{"definitions": `+graph.definitions(style)+`}`), 0o600))
+
+				original, err := loads.Spec(specPath)
+				require.NoError(t, err)
+				expanded, err := original.Expanded()
+				require.NoError(t, err)
+
+				for rootName, root := range map[string]*spec.Swagger{"original": original.Spec(), "expanded": expanded.Spec()} {
+					for _, start := range slices.Sorted(maps.Keys(graph)) {
+						schema := root.Definitions[start]
+						shared := NewSchemaValidator(&schema, root, "", strfmt.Default, WithRelativeBase(specPath))
+
+						for _, value := range graph.values(style, start, 1) {
+							require.Empty(t, shared.Validate(value.data).Errors, "%s %s: %s", rootName, start, value.location)
+						}
+						for _, value := range graph.values(style, start, "wrong") {
+							require.Equal(t, []string{value.location}, errorLocations(shared.Validate(value.data)), "%s %s", rootName, start)
+						}
+					}
+				}
+			})
+		}
+	}
+}
